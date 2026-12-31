@@ -202,7 +202,7 @@ function sparkline(vals, up) {
   const pts = arr.map((v, i) => [pad + (i / (arr.length - 1)) * (w - pad * 2), h - pad - ((v - min) / rng) * (h - pad * 2)]);
   const line = pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
   const area = `${pad},${h} ${line} ${w - pad},${h}`;
-  const col = up ? '#1FA97F' : '#D6405F';
+  const col = up ? '#E3C063' : '#C85B4A';
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polygon class="area" points="${area}" fill="${col}"/><polyline points="${line}" stroke="${col}"/></svg>`;
 }
 function rankRing(rank, avatar) {
@@ -227,7 +227,7 @@ function initCounters(root) {
     const step = (t) => {
       const k = Math.min(1, (t - t0) / dur);
       const eased = 1 - Math.pow(1 - k, 3);
-      el.textContent = String(Math.round(to * eased));
+      el.textContent = nf(Math.round(to * eased));
       if (k < 1) requestAnimationFrame(step);
     };
     el.textContent = '0';
@@ -280,7 +280,9 @@ function beep(kind) {
     if (!AC) return;
     SND.ctx = SND.ctx || new AC();
     const ctx = SND.ctx, now = ctx.currentTime;
-    const notes = kind === 'win' ? [[523, 0], [659, .09], [784, .18], [1047, .27]]
+    const notes = kind === 'pack' ? [[392,0],[523,.07],[659,.14],[784,.21],[1047,.28],[1319,.35]]
+      : kind === 'levelup' ? [[440,0],[554,.09],[659,.18],[880,.27],[1109,.36],[1319,.45]]
+      : kind === 'win' ? [[523, 0], [659, .09], [784, .18], [1047, .27]]
       : kind === 'lose' ? [[392, 0], [311, .13], [233, .26]]
         : kind === 'ok' ? [[784, 0], [1047, .07]] : [[330, 0], [247, .1]];
     notes.forEach(([f, t]) => {
@@ -304,7 +306,7 @@ function toggleSound() {
 /* ================= اللغة والثيم ================= */
 const I18N = {
   lang: localStorage.getItem('ppl-lang') || 'ar',
-  theme: localStorage.getItem('ppl-theme') || 'light'
+  theme: localStorage.getItem('ppl-theme') || 'dark'
 };
 const EN = {
   /* التنقل */
@@ -331,7 +333,7 @@ const EN = {
   'اعتماد الحصة': 'Finalize session', 'حاضر': 'Present',
   /* الأماكن */
   'عالم اللعبة': 'Game world', 'حدث الأسبوع': 'Event of the week', 'الجائزة': 'Prize',
-  'لاعبين أونلاين': 'Players online', 'رسوم الدخول': 'Entry fee', 'العب الآن': 'Play now', 'العب': 'Play',
+  'لاعبين أونلاين': 'Players online', 'ستيك اللاعب': 'Player stake', 'العب الآن': 'Play now', 'العب': 'Play',
   'باقي الأماكن': 'Other venues', 'معاك كود غرفة؟': 'Have a room code?', 'سجل الماتشات': 'Match history',
   'مجاني': 'Free', 'بوكس اليوم': 'Daily box', 'بوكس الأسبوع': 'Weekly box', 'بوكس الإيفنت': 'Event box',
   'افتح': 'Open', 'ينتهي الحدث بعد': 'Event ends in', 'فوزك هنا': 'Your wins here',
@@ -345,6 +347,323 @@ const EN = {
   'أرقام': 'digits', 'لاعب': 'player', 'حدث الأسبوع ·': 'Event of the week ·',
   'نقطة': 'pts', 'كوينز': 'coins', 'بوكس': 'Box'
 };
+
+/* ترجمات إضافية لكل الصفحات */
+Object.assign(EN, {
+  "أطول سلسلة": "Longest streak",
+  "أعلى رانك": "Best rank",
+  "أقصى أوامر مفتوحة للطالب": "Max open orders per student",
+  "أنا": "Me",
+  "أهلاً بيك في الدوري 🎉": "Welcome to the league 🎉",
+  "أونلاين": "Online",
+  "إجابات صح": "Correct answers",
+  "إحصائيات اللاعب": "Player stats",
+  "إشعاراتي": "Notifications",
+  "إيقاف": "Suspend",
+  "اتحفظ": "Saved",
+  "اتحفظ ✓": "Saved ✓",
+  "اترفض": "Rejected",
+  "اتصحح ✅": "Graded ✅",
+  "اتضاف السؤال": "Question added",
+  "اتضاف الطالب": "Student added",
+  "اتضافت الحصة": "Session added",
+  "اتعتمد واتضافت الكوينز": "Approved, coins added",
+  "اتلغى": "Cancelled",
+  "اتلغى الأمر": "Order cancelled",
+  "اتلغى العرض": "Listing cancelled",
+  "اتلغى الكود": "Code cancelled",
+  "اتنسخ الكود": "Code copied",
+  "اتنسخوا": "Copied",
+  "اتنفذ": "Filled",
+  "احتياط": "Backup",
+  "اختار 3 كروت": "Pick 3 cards",
+  "اختار صورتك": "Choose your picture",
+  "ادفع والعب": "Pay & play",
+  "ارفض": "Reject",
+  "استلمنا واجبك ✅": "Homework received ✅",
+  "اسم ولي أمرك": "Guardian name",
+  "اشتري": "Buy",
+  "اشتري بـ": "Buy for",
+  "اشحن من المحفظة": "Top up from wallet",
+  "اكتب 4 أرقام": "Enter 4 digits",
+  "اكتب إجابتك الأول": "Write your answer first",
+  "اكتب الكود": "Enter the code",
+  "اكتب الكود أو الشرح هنا...": "Write the code or explanation here...",
+  "اكتب الكود الأول": "Enter the code first",
+  "الأحد": "Sunday",
+  "الأربع": "Wednesday",
+  "الأسبوع": "Week",
+  "الأصوات": "Sound",
+  "الإسكندرية": "Alexandria",
+  "الإيميل": "Email",
+  "الاتنين": "Monday",
+  "الاسم": "Name",
+  "الباقات": "Packages",
+  "التحويل مش مطابق": "Transfer does not match",
+  "الترم": "Term",
+  "التلات": "Tuesday",
+  "الجمعة": "Friday",
+  "الخميس": "Thursday",
+  "الدخول هنا": "Entry here",
+  "الرئيسية": "Home",
+  "الرانك": "Rank",
+  "السبت": "Saturday",
+  "السوق فاضي دلوقتي. اعرض كارت من كروتك وابدأ.": "The market is empty right now. List one of your cards to get started.",
+  "الشهر": "Month",
+  "الصفحة مش موجودة": "Page not found",
+  "الصوت": "Sound",
+  "الصوت شغال": "Sound on",
+  "الصوت مقفول": "Sound off",
+  "العب أونلاين": "Play online",
+  "العربية / English": "العربية / English",
+  "القاهرة": "Cairo",
+  "الكؤوس": "Trophies",
+  "الكارت ده مش في السوق": "This card is not in the market",
+  "الكود بيتفتح وقت الحصة بس.": "The code opens during the session only.",
+  "الكود شغال دلوقتي — اكتبه زي ما المدرّس قاله.": "The code is live now. Type it exactly as your teacher said it.",
+  "الكود:": "Code:",
+  "المحفظة": "Wallet",
+  "المدرّس هينزّل الملخص بعد الحصة.": "Your teacher will post the summary after the session.",
+  "الملخص": "Summary",
+  "النهاردة": "Today",
+  "الواجب اتقفل": "Homework closed",
+  "الوقت خلص، الدور انتقل": "Time's up, turn passed",
+  "انتهى": "Expired",
+  "انسخهم بإيدك": "Copy them by hand",
+  "باقي يوم": "1 day left",
+  "باقي يومين": "2 days left",
+  "بدون جائزة": "No prize",
+  "بستنى خصم": "Waiting for an opponent",
+  "بقى في متابعاتك": "Added to your watchlist",
+  "بندور على خصم…": "Finding an opponent…",
+  "بيع": "Sell",
+  "بيع سريع": "Quick sell",
+  "تأكيد الشراء": "Confirm purchase",
+  "ترتيبك": "Your rank",
+  "تسليم الواجب": "Submit homework",
+  "تكلفة التصنيع بالكوينز": "Crafting cost in coins",
+  "تمام": "OK",
+  "تمام، الملخص خلص": "OK, summary done",
+  "تنشيط": "Activate",
+  "ثواني السؤال": "Question timer",
+  "جائزة": "Prize",
+  "جاهز": "Ready",
+  "حط طلب شراء بـ": "Place a buy order for",
+  "خدت كل المكافآت": "All rewards claimed",
+  "خروج": "Log out",
+  "خصم الغياب الأول": "Absence deduction",
+  "خصم عدم التسليم": "No-submission deduction",
+  "خلص": "Done",
+  "خلص الوقت": "Time's up",
+  "خلصتها ✓": "Done ✓",
+  "خيرها في غيرها": "Better luck next time",
+  "دبي": "Dubai",
+  "دخول": "Entry",
+  "دور الخصم": "Opponent's turn",
+  "دورك": "Your turn",
+  "دوري البايثون": "Python League",
+  "دوّر على كارت": "Search for a card",
+  "رصيد الكوينز": "Coin balance",
+  "رصيدك": "Your balance",
+  "رفض التحويل": "Transfer rejected",
+  "سؤال سهل": "Easy question",
+  "سؤال صعب": "Hard question",
+  "سؤال متوسط": "Medium question",
+  "سقف حركة السعر اليومي %": "Daily price movement cap %",
+  "سلّم": "Submit",
+  "سهل": "Easy",
+  "شارات الأماكن": "Venue badges",
+  "شارت السعر": "Price chart",
+  "شراء": "Buy",
+  "شغال": "On",
+  "شلناه من المتابعات": "Removed from your watchlist",
+  "شوف الباقات": "See packages",
+  "صح! خدت": "Correct! You got",
+  "صحابك": "Friends",
+  "صعب": "Hard",
+  "صندوق": "Box",
+  "طاقة": "Stamina",
+  "طلب شراء": "Buy order",
+  "طوكيو": "Tokyo",
+  "عرض بيع": "Sell listing",
+  "عروضي": "My listings",
+  "على القفل": "Locked",
+  "عمولة السوق %": "Market fee %",
+  "عنوان الحصة": "Session title",
+  "غلط، الدور انتقل للخصم": "Wrong, turn passed to your opponent",
+  "فات يوم": "1 day ago",
+  "فات يومين": "2 days ago",
+  "فرق": "Difference",
+  "فوز": "Win",
+  "قدرات": "Skills",
+  "كروتك هنا": "Your wins here",
+  "كسبت الماتش!": "You won the match!",
+  "كلمة السر": "Password",
+  "كوينز بوكس الأسبوع": "Weekly box coins",
+  "كوينز بوكس الإيفنت": "Event box coins",
+  "كوينز بوكس اليوم": "Daily box coins",
+  "كوينز، تحويلات، سجل": "Coins, transfers, history",
+  "لاس فيجاس": "Las Vegas",
+  "لايت / دارك": "Light / Dark",
+  "لسه مفيش أوامر. اعرض كارت للبيع أو حط طلب شراء.": "No orders yet. List a card for sale or place a buy order.",
+  "لسه مفيش حركات. أول بيع أو شراء هيظهر هنا.": "No activity yet. Your first sale or purchase shows here.",
+  "لسه مفيش كروت في الفلتر ده.": "No cards in this filter yet.",
+  "لسه مفيش كروت. أول باقة بتفتحلك 4 كروت.": "No cards yet. Your first package opens 4 cards.",
+  "لسه مفيش ماتشات. اختار مكان وابدأ.": "No matches yet. Pick a venue and start.",
+  "لسه مفيش نقاط. احضر أول حصة وهتبدأ تجمع.": "No points yet. Attend your first session to start earning.",
+  "لسه:": "Pending:",
+  "لندن": "London",
+  "لو نسيتها كلّم المدرّس وهو يعمللك واحدة جديدة من اللوحة.": "If you forgot it, ask your teacher to issue a new one from the panel.",
+  "مباريات ملعوبة": "Matches played",
+  "متابعاتك فاضية. افتح كارت في السوق واضغط «تابع».": "Your watchlist is empty. Open a card in the market and tap Follow.",
+  "متابعاتي": "Watchlist",
+  "متاح": "Available",
+  "متحسبش": "Not counted",
+  "متطابقة ✅": "Matched ✅",
+  "متوسط": "Medium",
+  "مثال: دفع كاش — يوسف": "Example: cash payment — Youssef",
+  "مثال: يوسف عبد الرحمن": "Example: Youssef Abdelrahman",
+  "محتاج": "Need",
+  "محتاج 3 كروت على الأقل مش معروضة للبيع": "You need at least 3 cards not listed for sale",
+  "مدة أمر السوق (ساعة)": "Market order duration (hours)",
+  "مرفوض": "Rejected",
+  "مستخدم": "Used",
+  "مستني خصم": "Waiting for an opponent",
+  "مستوى الحساب": "Account level",
+  "مش صح — الإجابة الصح ملوّنة": "Not correct. The right answer is highlighted",
+  "مش قادرين نجيب بياناتك دلوقتي. جرّب تاني.": "We cannot load your data right now. Try again.",
+  "مش قادرين نكمل دلوقتي. جرّب تاني.": "We cannot continue right now. Try again.",
+  "مش هتقدر تعدّل بعد التسليم إلا لو المدرّس سمح. تمام؟": "You cannot edit after submitting unless your teacher allows it. OK?",
+  "مصر": "Egypt",
+  "مضاعفة الغياب": "Absence multiplier",
+  "مع صحابك": "With friends",
+  "معتمد": "Approved",
+  "معرّف فريد": "Unique ID",
+  "مفيش إشعارات دلوقتي.": "No notifications right now.",
+  "مفيش حصص متسجلة. أقرب حصة هتظهر هنا.": "No sessions yet. The next one shows here.",
+  "مفيش سعر مناسب دلوقتي. جرّب تعمل طلب شراء بسعر في النطاق.": "No valid price right now. Try a buy order inside the allowed range.",
+  "مكافآت المكان": "Venue rewards",
+  "مكافآت مفتوحة": "rewards claimed",
+  "مكافأة مكان": "Venue reward",
+  "مكسبة": "Profit",
+  "ملغي": "Cancelled",
+  "من التصنيع": "From crafting",
+  "من السوق": "From the market",
+  "من باقة": "From a package",
+  "منتهي": "Expired",
+  "نسبة البيع السريع %": "Quick sell rate %",
+  "نسبة الفوز": "Win rate",
+  "نشط": "Active",
+  "نص السؤال": "Question text",
+  "نطاق السعر المسموح %": "Allowed price band %",
+  "نقاط السؤال السهل": "Easy question points",
+  "نقاط السؤال الصعب": "Hard question points",
+  "نقاط السؤال المتوسط": "Medium question points",
+  "نقاط الفوز بالماتش": "Match win points",
+  "نقاط تسليم الواجب": "Homework points",
+  "نقاط لوحة الشرف (5 مراكز)": "Leaderboard points (top 5)",
+  "نقاطك": "Your points",
+  "هدية من المدرّس": "Gift from your teacher",
+  "هنا": "here",
+  "هيتسجل إن التحويل مرفوض والطالب هيوصله إشعار.": "The transfer will be marked rejected and the student will be notified.",
+  "يلا!": "Let's go!",
+  "ينتهي الإيفنت بعد": "Event ends in",
+  "يومين": "2 days",
+  "٣ أسئلة": "3 questions",
+  "★ متابع": "★ Following",
+  "☆ تابع": "☆ Follow",
+});
+
+/* عبارات وجمل مركّبة للترجمة التلقائية */
+Object.assign(EN, {
+  "فاضل": "You need",
+  "نقطة للرانك الجاي": "points to the next rank",
+  "روح للحصة": "Go to session",
+  "بيقفل": "closes",
+  "لاعب": "players",
+  "عرض": "listings",
+  "تفاصيل ›": "Details ›",
+  "واجب:": "Homework:",
+  "سلّم ›": "Submit ›",
+  "الغي العرض": "Cancel listing",
+  "اعرضه للبيع": "List for sale",
+  "كوين تقريبًا": "coins approx.",
+  "اشتري الباقة": "Buy package",
+  "كروت، منهم كروت أعلى تصنيف. الباقة بتتفتح على طول.": "cards, including higher-rated ones. The package opens right away.",
+  "أسئلة سريعة لمدة": "Quick questions for",
+  "دقايق. العدّاد بيبدأ أول ما تضغط.": "minutes. The timer starts the moment you tap.",
+  "الحصة": "Session",
+  "مركزي": "My rank",
+  "محجوز في طلبات شراء:": "Held in buy orders:",
+  "يفتح عند": "Opens at",
+  "المكافآت:": "Rewards:",
+  "ج.م": "EGP",
+  "مرجع": "ref",
+  "الافتراضي:": "Default:",
+  "حفظ": "Save",
+  "الدرجات": "Grades",
+  "الحضور": "Attendance",
+  "الصح: اختيار": "Correct: option",
+  "اختيار": "Option",
+  "الكارت معروض للبيع بـ": "Listed for",
+  "كل حصة بتفتح اللي بعدها لما تخلّص الملخص والواجب والأسئلة": "Each session unlocks the next one once you finish the summary, homework and questions",
+  "س: الملخص": "Q: summary",
+  "س:": "Q:",
+  "نقطة.": "points.",
+  "دقايق.": "min.",
+  "كوين.": "coins.",
+  "· حاضر": "· Present",
+  "· غايب": "· Absent",
+  "المهنه": "",
+  "الملخص + الواجب + أسئلة الحصة": "summary + homework + session questions",
+  "الملخص + الواجب": "summary + homework",
+  "الحفظ التلقائي شغّال": "Autosave is on",
+  "سلّم الواجب": "Submit homework",
+  "إجابتك": "Your answer",
+  "هيتصحح قبل الحصة الجاية": "Will be graded before the next session",
+  "لاعبين": "players",
+  "نقطة للترتيب": "pts to rank",
+  "الترتيب": "Leaderboard",
+  "الشهر": "Month",
+  "الترم": "Term",
+  "الأسبوع": "Week",
+  "لوحة الشرف": "Leaderboard",
+  "مقفولة": "Locked",
+  "حضرت": "Attended",
+  "غيبت": "Absent",
+  "مفتوحة": "Open",
+  "نشط": "Active",
+  "موقوف": "Suspended",
+  "كلمة سر": "Password",
+  "إيقاف": "Suspend",
+  "تنشيط": "Activate",
+  "بيع": "Sell",
+  "شراء": "Buy",
+  "إلغاء": "Cancel",
+  "كوين": "coins",
+  "نقطة": "pts",
+  "حاضر": "Present",
+  "غايب": "Absent",
+  "فوز": "Win",
+  "و": "and",
+  "أو": "or",
+  "من": "from",
+  "إلى": "to",
+  "على": "on",
+  "في": "in",
+  "مع": "with",
+  "الأسئلة": "Questions",
+  "الطلاب": "Students",
+  "المدفوعات": "Payments",
+  "الأماكن": "Venues",
+  "الإعدادات": "Settings",
+  "التقارير": "Reports",
+  "السجل": "Log",
+  "نظرة عامة": "Overview",
+  "الأكواد": "Codes",
+  "لوحة الأدمن": "Admin panel",
+  "الطلاب:": "Students:",
+});
 function L(ar, en) { return I18N.lang === 'en' ? en : ar; }
 function t(str) {
   if (I18N.lang !== 'en' || str == null) return str;
@@ -377,29 +696,32 @@ function setTheme(theme) {
 function translateTree(root) {
   if (I18N.lang !== 'en' || !root) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.nodeValue && EN[n.nodeValue.trim()] && n.parentElement && !n.parentElement.closest('.code-block,pre,script,style')) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
+    acceptNode: (n) => (n.nodeValue && /[\u0600-\u06FF]/.test(n.nodeValue) && n.parentElement && !n.parentElement.closest('.code-block,pre,script,style,textarea')) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
   });
   const hits = [];
   while (walker.nextNode()) hits.push(walker.currentNode);
-  hits.forEach(n => { n.nodeValue = n.nodeValue.replace(n.nodeValue.trim(), EN[n.nodeValue.trim()]); });
+  hits.forEach(n => { n.nodeValue = autoTranslate(n.nodeValue); });
   root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el => {
     ['placeholder', 'title', 'aria-label'].forEach(attr => {
       const v = el.getAttribute(attr);
-      if (v && EN[v.trim()]) el.setAttribute(attr, EN[v.trim()]);
+      if (v && /[\u0600-\u06FF]/.test(v)) el.setAttribute(attr, autoTranslate(v));
     });
   });
 }
-function langToggleHTML() {
-  return `<div class="ui-toggles">
-    <button class="ui-btn" data-lang-toggle title="العربية / English">${I18N.lang === 'en' ? 'AR' : 'EN'}</button>
-    <button class="ui-btn" data-theme-toggle title="لايت / دارك">${I18N.theme === 'dark' ? '☀️' : '🌙'}</button>
-  </div>`;
+let EN_KEYS = null;
+function autoTranslate(text) {
+  if (!text || !/[\u0600-\u06FF]/.test(text)) return text;
+  if (EN[text.trim()]) return text.replace(text.trim(), EN[text.trim()]);
+  if (!EN_KEYS) EN_KEYS = Object.keys(EN).filter(k => k.length > 1).sort((a, b) => b.length - a.length);
+  let out = text;
+  for (const k of EN_KEYS) {
+    if (!out.includes(k)) continue;
+    const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('(^|[\\s·،.:!?()«»\\-\u060C])' + esc + '(?=$|[\\s·،.:!?()«»\\-\u060C])', 'g');
+    out = out.replace(re, (m, pre) => pre + EN[k]);
+  }
+  return out;
 }
-function wireToggles(root) {
-  root.querySelectorAll('[data-lang-toggle]').forEach(b => b.onclick = () => setLang(I18N.lang === 'en' ? 'ar' : 'en'));
-  root.querySelectorAll('[data-theme-toggle]').forEach(b => b.onclick = () => setTheme(I18N.theme === 'dark' ? 'light' : 'dark'));
-}
-applyLangTheme();
 new MutationObserver(() => translateTree(document.body)).observe(document.documentElement, { childList: true, subtree: true });
 
 /* ================= أدوات ================= */
@@ -454,27 +776,29 @@ const fmtDate = (iso, withTime = true) => {
   const d = new Date(String(iso).replace(' ', 'T') + (String(iso).includes('Z') ? '' : 'Z'));
   const opt = { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' };
   if (withTime) { opt.hour = 'numeric'; opt.minute = '2-digit'; }
-  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', opt).format(d);
+  return new Intl.DateTimeFormat(I18N.lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', opt).format(d);
 };
 const fmtShort = (iso) => {
   if (!iso) return '';
   const d = new Date(String(iso).replace(' ', 'T') + 'Z');
-  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(d);
+  return new Intl.DateTimeFormat(I18N.lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(d);
 };
 function relTime(iso) {
   const d = new Date(String(iso).replace(' ', 'T') + 'Z').getTime();
   const diff = d - Date.now();
   const abs = Math.abs(diff);
   const mins = Math.round(abs / 60000);
-  if (mins < 60) return diff > 0 ? `بعد ${mins} دقيقة` : `فات ${mins} دقيقة`;
+  const en = I18N.lang === 'en';
+  if (mins < 60) return en ? (diff > 0 ? `in ${mins} min` : `${mins} min ago`) : (diff > 0 ? `بعد ${mins} دقيقة` : `فات ${mins} دقيقة`);
   const hours = Math.round(mins / 60);
-  if (hours < 24) return diff > 0 ? `بعد ${hours} ساعة` : `فات ${hours} ساعة`;
+  if (hours < 24) return en ? (diff > 0 ? `in ${hours} h` : `${hours} h ago`) : (diff > 0 ? `بعد ${hours} ساعة` : `فات ${hours} ساعة`);
   const days = Math.round(hours / 24);
+  if (en) return diff > 0 ? (days === 1 ? '1 day left' : `${days} days left`) : (days === 1 ? '1 day ago' : `${days} days ago`);
   if (days === 1) return diff > 0 ? 'باقي يوم' : 'فات يوم';
   if (days === 2) return diff > 0 ? 'باقي يومين' : 'فات يومين';
   return diff > 0 ? `باقي ${days} يوم` : `فات ${days} يوم`;
 }
-const RARITY = { common: 'عادي', rare: 'نادر', epic: 'ملحمي', legendary: 'أسطوري' };
+const RARITY = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legend', icon: 'Icon' };
 const RARITY_COLOR = { common: '#9AA9C4', rare: '#4C8DFF', epic: '#B07BFF', legendary: '#F5C451' };
 const NAV = [
   { href: '#/home', label: 'الرئيسية', ico: '🏠' },
@@ -500,7 +824,7 @@ function emptyState(ico, text, btnLabel, href) {
   return `<div class="empty"><span class="ico">${ico}</span><p>${esc(text)}</p>${btnLabel ? `<a class="btn primary" href="${href}">${esc(btnLabel)}</a>` : ''}</div>`;
 }
 function errorState(msg) {
-  return `<div class="errorbox"><span class="ico">😕</span><p>${esc(msg || 'مش قادرين نجيب بياناتك دلوقتي. جرّب تاني.')}</p><button class="btn ghost" onclick="location.reload()">جرّب تاني</button></div>`;
+  return `<div class="errorbox bp-err"><span class="ico">😕</span><p>${esc(msg || 'مش قادرين نجيب بياناتك دلوقتي. جرّب تاني.')}</p><button class="btn ghost" onclick="location.reload()">جرّب تاني</button></div>`;
 }
 function rankBadge(rank) {
   if (!rank) return '';
@@ -543,40 +867,140 @@ function cardAvatar(c) {
   if (c.isMe) return (S.user && S.user.avatar) || '🙂';
   return c.emoji || '🃏';
 }
-function cardTile(c, opts = {}) {
-  const rar = c.rarity || 'common';
-  const size = opts.size || 'md';
+
+/* ================= كارت فيفا: درع + كريستالات ================= */
+const FC_RARITY = {
+  common:    { body: ['#E3E8F1', '#98A2B4', '#5A6273'], frame: ['#FFFFFF', '#C3CAD6', '#6E7686'], crystal: ['#EDF2FA', '#9FAABF', '#5F6878'], glow: 'rgba(226,234,246,.55)', label: '#E9EEF8', tint: '#B9C2D2' },
+  rare:      { body: ['#F9D783', '#D9A23C', '#7E5410'], frame: ['#FFF6D8', '#E7BE6A', '#8A5F1C'], crystal: ['#FFF0BC', '#D9A23C', '#8A5F1C'], glow: 'rgba(255,224,150,.6)',  label: '#FFF0C4', tint: '#E7BE6A' },
+  epic:      { body: ['#A374EE', '#5C2E9E', '#26103F'], frame: ['#EEDDFF', '#B07BFF', '#5B2E96'], crystal: ['#E4D2FF', '#8B4BE0', '#3D1870'], glow: 'rgba(178,120,255,.6)',  label: '#E9D6FF', tint: '#B07BFF' },
+  legendary: { body: ['#2F5BE0', '#15309C', '#06164C'], frame: ['#FFF6D8', '#E7BE6A', '#8A5F1C'], crystal: ['#9FC8FF', '#2C6BFF', '#0B2A8A'], glow: 'rgba(96,156,255,.65)',  label: '#C9DEFF', tint: '#5A9BFF' },
+  icon:      { body: ['#4A4A4A', '#1B1B1B', '#050505'], frame: ['#FFF6D8', '#E7BE6A', '#8A5F1C'], crystal: ['#FFF0BC', '#D9A23C', '#8A5F1C'], glow: 'rgba(231,190,106,.6)',  label: '#FFE7AE', tint: '#E7BE6A' }
+};
+/* رانك الكارت زي FC Mobile: شيفرونات ملوّنة فوق الـOVR */
+const FC_RANK = { common: 1, rare: 2, epic: 3, legendary: 4, icon: 5 };
+const FC_RANK_COLOR = { common: '#7BC96F', rare: '#4FA8F0', epic: '#B07BFF', legendary: '#FF5A5A', icon: '#FFA23A' };
+let FC_UID = 0;
+function fcShards(uid, pal, big) {
+  const S = [
+    [124, 46, 16, 40, 6], [146, 16, 20, 66, 5], [170, 40, 15, 46, 7],
+    [114, 74, 13, 28, 4], [138, 66, 16, 36, 5], [160, 74, 14, 30, 6]
+  ];
+  return S.map(([x, y, w, h, sk], i) => {
+    const k = big ? 1 : .82;
+    const X = 100 + (x - 100) * k, Y = y * k, W = w * k, H = h * k, K = sk * k;
+    const tipX = X + K, tipY = Y;
+    const lx = X, ly = Y + H;             // bottom-left
+    const rx = X + W, ry = Y + H * .92;   // bottom-right
+    const mlx = X + K * .2, mly = Y + H * .22;  // left shoulder
+    const mrx = X + W * .82, mry = Y + H * .3;  // right shoulder
+    return `<g opacity="${0.96 - (i % 3) * 0.05}">
+      <path d="M${lx} ${ly} L${mlx} ${mly} L${tipX} ${tipY} L${mrx} ${mry} L${rx} ${ry} Z" fill="url(#cr${uid})" stroke="rgba(6,14,44,.6)" stroke-width="1"/>
+      <path d="M${tipX} ${tipY} L${mlx} ${mly} L${mrx} ${mry} Z" fill="rgba(255,255,255,.42)" stroke="rgba(255,255,255,.5)" stroke-width=".7"/>
+      <path d="M${mrx} ${mry} L${rx} ${ry} L${lx} ${ly} L${mlx} ${mly} Z" fill="rgba(4,10,36,.28)"/>
+      <path d="M${mlx} ${mly + 2} L${lx + 1} ${ly - 2}" stroke="rgba(255,255,255,.85)" stroke-width="1.2"/>
+      <path d="M${tipX} ${tipY + 3} L${(tipX + mrx) / 2} ${mry - 2}" stroke="rgba(255,255,255,.5)" stroke-width=".8"/>
+    </g>`;
+  }).join('');
+}
+const PROG_NAME = { common: 'PREMIER BASE', rare: 'PREMIER GOLD', epic: 'PREMIER ELITE', legendary: 'PREMIER ICON', icon: 'PREMIER ICON' };
+function progName(rar) { return PROG_NAME[rar] || PROG_NAME.common; }
+function posOf(category) {
+  return category === 'طاقة' ? 'PWR' : category === 'قدرات' ? 'SKL' : category === 'venue' ? 'TRO' : 'PLY';
+}
+
+function fifaCardInner(c, opts = {}) {
+  const rar = FC_RARITY[c.rarity] ? c.rarity : 'common';
+  const pal = FC_RARITY[rar];
+  const uid = 'fc' + (++FC_UID);
   const stats = cardStats(c);
-  const price = opts.price != null ? `<span class="fut-price">${ltr(opts.price)} كوين</span>` : '';
-  const lock = c.locked ? '<span class="badge-lock">معروض</span>'
-    : (c.tradeable === false ? '<span class="badge-lock">مش للتداول</span>' : '');
-  const ability = c.category ? `<span class="fut-ability">${esc(c.category)}</span>` : '';
-  const body = size === 'sm'
-    ? `<span class="fut-photo"><span class="fut-avatar">${esc(cardAvatar(c))}</span></span>
-       <span class="fut-pow-sm">${esc(c.power || '')}</span>`
-    : `<span class="fut-photo"><span class="fut-halo"></span><span class="fut-avatar">${esc(cardAvatar(c))}</span></span>
-       <span class="fut-strip">
-         <span class="fut-name">${esc(c.name)}</span>
-         <span class="fut-mid">${ability}<b class="fut-pow">${esc(c.power || '')}</b></span>
-         <span class="fut-tierline"><i>${RARITY[rar] || ''}</i></span>
-         ${size === 'lg' ? `<span class="fut-stats">${stats.map((v, i) => `<span><b>${v}</b><i>${FUT_LABELS[i]}</i></span>`).join('')}</span>` : ''}
-       </span>`;
+  const rating = Math.round(Number(c.power) || 60);
+  const showStats = opts.size !== 'sm';
+  const label = RARITY[rar] || 'Common';
+  const rankN = FC_RANK[rar] || 1;
+  const rankC = FC_RANK_COLOR[rar] || '#7BC96F';
+  const posLabel = c.category === 'طاقة' ? 'PWR' : c.category === 'قدرات' ? 'SKL' : c.category === 'venue' ? 'TRO' : 'PLY';
+  const catIcon = c.category === 'طاقة' ? '⚡' : c.category === 'قدرات' ? '🎯' : '⚽';
+  const TIER_LABEL = { bronze: 'BRONZE', silver: 'SILVER', gold: 'GOLD', platinum: 'PLATINUM', elite: 'ELITE', legend: 'LEGEND' };
+  const ART_MAP = { common: 'common', rare: 'rare', epic: 'epic', legendary: 'ultra' };
+  const VENUE_BY_NAME = { 'Cairo Star': 'cairo', 'Rome Star': 'rome', 'Dubai Star': 'dubai', 'London Star': 'london', 'Tokyo Star': 'tokyo', 'Vegas Star': 'vegas', 'Sydney Star': 'sydney', 'Rio Star': 'rio', 'New York Star': 'newyork', 'Paris Star': 'paris' };
+  const SKILL_BY_NAME = { 'midfield star': 'midfield', 'north wind': 'northwind', 'shield wall': 'shieldwall', 'tail wind': 'tailwind', 'smart pass': 'smartpass', 'quick feet': 'quickfeet' };
+  const venueArt = c.category === 'venue' ? VENUE_BY_NAME[c.name] : (SKILL_BY_NAME[String(c.name || '').toLowerCase()] || null);
+  const hasArt = (t) => ['bronze','silver','gold','platinum','elite','legend','common','rare','epic','ultra'].includes(t);
+  const art = c.tier && ['bronze','silver','gold','platinum','elite','legend'].includes(c.tier) ? c.tier : (ART_MAP[rar] || 'common');
+  return `<span class="fut-face fut-front fcard-face${c.tier ? ' has-tier t-' + c.tier : ''}${venueArt ? ' has-venue v-' + venueArt : ''}">
+    <img class="fc-art" src="/img/art/${venueArt ? 'vcard-' + venueArt : 'card-' + (c.tier && hasArt(c.tier) ? c.tier : art)}.png" alt="" aria-hidden="true" draggable="false">
+    ${venueArt ? '<span class="fc-plate" aria-hidden="true"></span>' : ''}
+    <span class="fc-band"><i></i><b>${progName(rar)}</b><i></i></span>
+    <span class="fc-ovr"><b class="num">${rating}</b><i>${esc(posLabel)}</i></span>
+    <span class="fc-av">${esc(cardAvatar(c))}</span>
+    <span class="fc-name">${esc(c.name || '')}</span>
+    <span class="fc-meta"><i class="fc-nation">🏴</i><i class="fc-club" style="color:#E7BE6A">${crestSVG()}</i><i class="fc-cat">${catIcon}</i></span>
+    ${showStats ? `<span class="fc-stats">${stats.map((v, i) => `<span><i>${FUT_LABELS[i]}</i><b>${v}</b><u><s style="width:${Math.min(100, Math.max(0, v))}%"></s></u></span>`).join('')}</span>` : ''}
+    <span class="fc-medal">${crestSVG()}</span>
+    <span class="fc-gems" style="color:${rankC}">${'<i></i>'.repeat(rankN)}</span>
+  </span>`;
+}
+
+function cardTile(c, opts = {}) {
+  const rar = FC_RARITY[c.rarity] ? c.rarity : 'common';
+  const size = opts.size || 'md';
+  const price = opts.price != null ? `<span class="fut-price">${ltr(opts.price)} ${L('كوين', 'coins')}</span>` : '';
+  const lock = c.locked ? `<span class="badge-lock">${L('معروض', 'Listed')}</span>`
+    : (c.tradeable === false ? `<span class="badge-lock">${L('مش للتداول', 'Not tradable')}</span>` : '');
+  const stats = cardStats(c);
   const back = `<span class="fut-face fut-back">
-      <span class="fut-btop">${esc(c.name)}</span>
-      <span class="fut-bpower">${esc(c.power || '')}</span>
-      <span class="fut-blabel">${esc(c.category || RARITY[rar] || '')}</span>
+      <span class="fut-btop">${esc(c.name || '')}</span>
+      <span class="fut-bpower num">${esc(c.power || '')}</span>
+      <span class="fut-blabel">${RARITY[rar] || ''}</span>
       <span class="fut-bstats">${stats.map((v, i) => `<span><b>${v}</b><i>${FUT_LABELS[i]}</i></span>`).join('')}</span>
-      ${opts.noOpen ? '' : `<span class="fut-bopen" data-open="${c.id || c.definitionId}">التفاصيل ›</span>`}
+      ${opts.noOpen ? '' : `<span class="fut-bopen" data-open="${c.id || c.definitionId}">${L('التفاصيل ›', 'Details ›')}</span>`}
     </span>`;
-  return `<button class="fut r-${esc(rar)} sz-${size}" data-card-id="${c.id || c.definitionId}" ${opts.market ? `data-def-id="${c.id}"` : ''} aria-label="كارت ${esc(c.name)}">
+  return `<button class="fut fcard r-${esc(rar)}${c.tier ? ' t-' + esc(c.tier) : ''} sz-${size}" data-card-id="${c.id || c.definitionId}" ${opts.market ? `data-def-id="${c.id}"` : ''} aria-label="${esc(c.name || '')}">
       <span class="fut-3d">
-        <span class="fut-face fut-front">
-          <span class="fut-frame"></span><span class="fut-sheen"></span>
-          ${body}
-        </span>
+        ${fifaCardInner(c, opts)}
         ${size === 'sm' ? '' : back}
       </span>${lock}${price}
     </button>`;
+}
+
+/* ===== حلقة تقدّم المكان (زي الخاتم في 8 Ball Pool): بتلف مع التقدم والكارت جوّاها ===== */
+function progressRing(pct, opts = {}) {
+  const size = Number(opts.size) || 64;
+  const sw = Number(opts.stroke) || 5;
+  const r = (size - sw) / 2 - 1;
+  const circ = 2 * Math.PI * r;
+  const p = Math.max(0, Math.min(100, Number(pct) || 0));
+  return `<span class="vring ${p >= 100 ? 'done' : ''} ${opts.cls || ''}" style="--vring:${size}px;--vsw:${sw}px">
+    <svg viewBox="0 0 ${size} ${size}" aria-hidden="true">
+      <circle class="vtr" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${sw}"/>
+      <circle class="vfg" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${sw}" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${(circ * (1 - p / 100)).toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
+    </svg>
+    <span class="vring-in">${opts.inner || ''}</span>
+  </span>`;
+}
+
+/* كارت المكافأة بحجم صغير جوّا الحلقة */
+function rewardCardArt(card, opts = {}) {
+  if (!card) return `<span class="vcard-art empty">🏅</span>`;
+  const rar = FC_RARITY[card.rarity] ? card.rarity : 'legendary';
+  return `<span class="vcard-art" style="width:${Number(opts.w) || 34}px">
+    <span class="fut fcard sz-sm r-${rar}${card.tier ? ' t-' + card.tier : ''}"><span class="fut-3d">${fifaCardInner({ name: card.name, power: card.power, rarity: rar, emoji: card.emoji || '🏅', category: 'venue' }, { size: 'sm' })}</span></span>
+  </span>`;
+}
+
+/* حلقة المكان: كارت المكافأة جوّا الحلقة + عدّاد الفوز/الخسارة */
+function venueRewardRing(v, opts = {}) {
+  const target = Number(v.target) || 20;
+  const prog = Math.max(0, Math.min(target, Number(v.progress != null ? v.progress : v.wins) || 0));
+  const earned = v.earned || prog >= target;
+  const size = Number(opts.size) || 58;
+  const inner = opts.art === 'card'
+    ? rewardCardArt(v.reward_card, { w: Math.round(size * 0.5) })
+    : `<span class="vring-emoji" style="font-size:${Math.round(size * 0.42)}px">${(v.reward_card && v.reward_card.emoji) || '🏅'}</span>`;
+  return `<span class="vreward ${earned ? 'earned' : ''} ${opts.cls || ''}">
+    ${progressRing((prog / target) * 100, { size, stroke: opts.stroke || 5, inner })}
+    ${opts.showCount === false ? '' : `<b class="vreward-n num" dir="ltr">${nf(prog)}/${nf(target)}</b>`}
+  </span>`;
 }
 
 /* كارت شخصية الطالب — بيتعرض في الرئيسية */
@@ -584,8 +1008,9 @@ function myCardTile() {
   const u = S.user || {};
   const rank = u.rank || {};
   const tier = (u.points || 0) >= 800 ? 'legendary' : (u.points || 0) >= 300 ? 'epic' : (u.points || 0) >= 100 ? 'rare' : 'common';
+  const rating = Math.max(40, Math.min(99, Math.round(52 + (u.points || 0) / 22)));
   return cardTile({
-    id: 'me', name: u.name || 'أنا', power: u.points || 0, category: rank.label || 'لاعب',
+    id: 'me', name: u.name || L('أنا', 'Me'), power: rating, category: rank.label || L('لاعب', 'player'),
     rarity: tier, emoji: u.avatar || '🙂', isMe: true, tradeable: false
   }, { size: 'md' });
 }
@@ -613,14 +1038,20 @@ function parseRoute() {
 function renderTopbar(active) {
   const bar = document.getElementById('topbar');
   if (!bar) return;
-  const hide = !S.user || ['match', 'login', 'register', '', 'venues'].includes(active);
+  const hide = !S.user || ['match', 'login', 'register', '', 'venues', 'venue'].includes(active);
   bar.hidden = hide;
   if (hide) { bar.innerHTML = ''; return; }
   const w = worldOf(active);
-  bar.innerHTML = `<div class="worldswitch">
-      <a href="#/study" class="${w === 'study' ? 'on study' : ''}">${ICONS.book}<span>المحاضرات</span></a>
-      <a href="#/home" class="${w === 'game' ? 'on game' : ''}">${ICONS.play}<span>اللعبة</span></a>
-    </div>${langToggleHTML()}<a class="tb-av" href="#/profile" aria-label="حسابي">${esc(S.user.avatar || '🙂')}</a>`;
+  bar.innerHTML = `<a class="tb-mark" href="#/home"><span class="tb-logo logo3d"><img src="/img/logos/logo-mark.svg" alt=""></span><b>${L('دوري البايثون', 'Python League')}</b></a>
+    <div class="tb-actions">
+      <div class="worldswitch">
+        <a href="#/study" class="${w === 'study' ? 'on study' : ''}">${ICONS.book}<span>المحاضرات</span></a>
+        <a href="#/home" class="${w === 'game' ? 'on game' : ''}">${ICONS.play}<span>اللعبة</span></a>
+      </div>
+      ${langToggleHTML()}
+      <a class="tb-shop" href="#/market/packages">${L('الباقات', 'Packs')}</a>
+      <a class="tb-av" href="#/profile" aria-label="حسابي">${esc(S.user.avatar || '🙂')}</a>
+    </div>`;
   wireToggles(bar);
 }
 function setTabs(active) {
@@ -633,7 +1064,35 @@ function setTabs(active) {
   const w = worldOf(active);
   const tabs = isAdmin ? [['#/admin', 'اللوحة', 'trophy'], ['#/profile', 'حسابي', 'user']] : WORLDS[w].tabs;
   tabbar.className = 'tabbar ' + (w === 'study' ? 'study-mode' : 'game-mode');
-  tabbar.innerHTML = `<div class="tbin">${tabs.map(([href, label, ico]) => `<a href="${href}" class="${location.hash.startsWith(href) ? 'active' : ''}"><span class="ico">${ICONS[ico] || ICONS.home}</span><span>${label}</span></a>`).join('')}</div>`;
+  tabbar.innerHTML = `<div class="tbin">${tabs.map(([href, label, ico]) => `<a href="${href}" class="${location.hash.startsWith(href) ? 'active' : ''}"><span class="ico">${ICONS[ico] || ICONS.home}</span><span>${label}</span><i class="navbadge" data-badge="${href}"></i></a>`).join('')}</div>`;
+  renderRail(active, w, tabs, isAdmin);
+  Object.keys(S.badges || {}).forEach(h => setBadge(h, S.badges[h]));
+}
+
+function setBadge(href, n) {
+  S.badges = S.badges || {};
+  S.badges[href] = n;
+  document.querySelectorAll(`[data-badge="${href}"]`).forEach(el => {
+    el.textContent = n > 0 ? String(n) : '';
+    el.classList.toggle('on', n > 0);
+  });
+}
+
+function renderRail(active, w, tabs, isAdmin) {
+  const rail = document.getElementById('rail');
+  if (!rail) return;
+  const hide = !S.user || ['login', 'register', ''].includes(active);
+  rail.hidden = hide;
+  document.body.classList.toggle('has-rail', !hide);
+  if (hide) { rail.innerHTML = ''; return; }
+  const extra = isAdmin ? [] : [['#/leaderboard', L('لوحة الصدارة', 'Leaderboard'), 'trophy'], ['#/market/packages', L('الباقات', 'Packs'), 'market']];
+  const items = [...tabs, ...extra];
+  rail.innerHTML = `<div class="rail-head">${L('اللعبة', 'Game')}</div>
+    ${items.map(([href, label, ico]) => `<a class="rail-item ${location.hash.startsWith(href) ? 'on' : ''}" href="${href}">
+      <span class="rail-ico">${ICONS[ico] || ICONS.home}</span><span class="rail-lbl">${label}</span>
+      <i class="navbadge" data-badge="${href}"></i></a>`).join('')}
+    <div class="rail-foot"><a class="rail-help" href="#/privacy">${L('مساعده', 'Help')}</a>
+      <a class="rail-play" href="#/venues">${ICONS.play}<span>${L('العب', 'Play')}</span></a></div>`;
 }
 function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 
@@ -645,7 +1104,7 @@ pages.login = async function () {
   app.innerHTML = `<div class="page landing">
     <div class="blob" style="padding:24px 18px 20px;text-align:center;position:relative;overflow:hidden">
       <span class="hero-tag">بايثون × دوري</span>
-      <div style="width:116px;margin:2px auto -4px">${mascotSVG()}</div>
+      <div class="logo3d" style="width:150px;margin:2px auto -4px"><img src="/img/logos/logo-mark.svg" alt="لوجو دوري البايثون"></div>
       <h1 style="font-size:31px;line-height:1.2">دوري البايثون</h1>
       <p class="muted" style="margin-top:7px;font-size:14px;line-height:1.6">اتعلّم بايثون، اجمع نقاط،<br>وخد كروتك واتحدّى زمايلك</p>
       <div class="row" style="gap:9px;margin-top:16px">
@@ -764,7 +1223,7 @@ async function homePage() {
         <h2>أهلاً يا ${esc(u.name.split(' ')[0])}</h2>
         <div class="row" style="gap:7px;margin-top:6px;flex-wrap:wrap">${rankBadge(u.rank)}
           <span class="small muted">${u.rank.toNext > 0 ? `فاضل ${u.rank.toNext} نقطة للرانك الجاي` : 'أعلى رانك'}</span></div>
-        <span class="hh-sub">${esc(u.group || '')} · كروتك ${wins} · ${u.totalStudents} لاعب في الدوري</span>
+        <span class="hh-sub">${esc(u.group || '')} · ${L('كروتك','Cards')} ${wins} · ${u.totalStudents} ${L('لاعب في الدوري','players in the league')}</span>
       </div>
     </div>
     <div class="progress" style="margin:0 4px 16px"><i style="width:${u.rank.progress}%"></i></div>
@@ -772,13 +1231,13 @@ async function homePage() {
     <div class="grid three">
       <a class="stat" href="#/points" style="text-decoration:none;color:inherit"><span class="sico">⭐</span><b class="num" data-count="${u.points}">0</b><span>نقطة</span></a>
       <a class="stat" href="#/wallet" style="text-decoration:none;color:inherit"><span class="sico">🪙</span><b class="num gold" data-count="${u.coins}">0</b><span>كوين</span></a>
-      <a class="stat" href="#/leaderboard" style="text-decoration:none;color:inherit"><span class="sico">🏆</span><b class="num" data-count="${u.position}">0</b><span>ترتيبي</span></a>
+      <a class="stat" href="#/leaderboard" style="text-decoration:none;color:inherit"><span class="sico">🏆</span><b class="num" data-count="${u.position}">0</b><span>${L('ترتيبي','My rank')}</span></a>
     </div>
 
-    <a class="btn primary block" style="margin-top:14px;min-height:58px;font-size:18px" href="#/venues">${ICONS.play} العب ماتش دلوقتي</a>
+    <a class="btn primary block" style="margin-top:14px;min-height:58px;font-size:18px" href="#/venues">${ICONS.play} ${L('العب ماتش دلوقتي','Play a match now')}</a>
 
     <div class="section">
-      <div class="section-head"><h3>كروتي</h3><a href="#/cards">كل كروتي ›</a></div>
+      <div class="section-head"><h3>${L('كروتي','My cards')}</h3><a href="#/cards">${L('كل كروتي ›','All my cards ›')}</a></div>
       <div class="me-row">
         <div class="me-card">${myCardTile()}</div>
         <div class="me-info">
@@ -836,18 +1295,18 @@ async function studyPage() {
   app.innerHTML = `<div class="page study">
     <div class="study-head">
       <span class="sh-ico">📚</span>
-      <div class="grow"><span class="lbl">عالم المحاضرات</span><h2>محاضراتي</h2>
-        <p>حصص وواجبات وحضور — من غير أي حاجة من اللعبة</p></div>
+      <div class="grow"><span class="lbl">${L('عالم المحاضرات','Classes world')}</span><h2>${L('محاضراتي','My classes')}</h2>
+        <p>${L('حصص وواجبات وحضور — من غير أي حاجة من اللعبة','Sessions, homework and attendance, all in one place')}</p></div>
     </div>
 
     <div class="grid three">
-      <div class="stat"><span class="sico">✅</span><b class="num" data-count="${present}">0</b><span>حصة حضرتها</span></div>
+      <div class="stat"><span class="sico">✅</span><b class="num" data-count="${present}">0</b><span>${L('حصة حضرتها','Sessions attended')}</span></div>
       <div class="stat"><span class="sico">⭕</span><b class="num" data-count="${absent}">0</b><span>غياب</span></div>
-      <div class="stat"><span class="sico">📝</span><b class="num" data-count="${pts.total}">0</b><span>مجموع درجاتي</span></div>
+      <div class="stat"><span class="sico">📝</span><b class="num" data-count="${pts.total}">0</b><span>${L('مجموع درجاتي','My total points')}</span></div>
     </div>
 
     <div class="section">
-      <div class="section-head"><h3>النهاردة</h3><a href="#/sessions">كل الحصص ›</a></div>
+      <div class="section-head"><h3>${L('النهاردة','Today')}</h3><a href="#/sessions">${L('كل الحصص ›','All classes ›')}</a></div>
       <div class="col">
         ${nextSession ? `<a class="item" href="#/session/${nextSession.id}"><span class="lead">📅</span>
           <span class="body"><b>${esc(nextSession.title)}</b><span>${fmtDate(nextSession.starts_at)} · ${relTime(nextSession.starts_at)}</span></span>
@@ -872,9 +1331,9 @@ async function studyPage() {
     </div>
 
     <div class="section">
-      <div class="section-head"><h3>درجاتي</h3><a href="#/points">التفاصيل ›</a></div>
+      <div class="section-head"><h3>${L('درجاتي','My grades')}</h3><a href="#/points">${L('التفاصيل ›','Details ›')}</a></div>
       <div class="card">
-        <div class="row between" style="margin-bottom:10px"><span class="small muted">مجموع النقاط</span>
+        <div class="row between" style="margin-bottom:10px"><span class="small muted">${L('مجموع النقاط','Total points')}</span>
           <b class="num" style="font-family:var(--font-display);font-size:22px">${pts.total}</b></div>
         <div class="progress study"><i style="width:${Math.min(100, Math.round(pts.total / 5))}%"></i></div>
         <div class="col" style="margin-top:12px;gap:6px">
@@ -897,12 +1356,13 @@ async function cardsPage() {
   const draw = () => {
     const list = d.cards.filter(c => filter === 'all' ? true : filter === 'طاقة' ? c.category === 'طاقة' : filter === 'قدرات' ? c.category === 'قدرات' : c.rarity === 'legendary');
     app.innerHTML = `<div class="page">
-      <div class="row between" style="margin:8px 0 12px"><h2>كروتي</h2><span class="muted small">${d.cards.length} كارت</span></div>
+      <div class="row between" style="margin:8px 0 12px"><h2>${L('كروتي', 'My cards')}</h2><span class="muted small">${d.cards.length} ${L('كارت', 'Cards')}</span></div>
       <div class="chips">${['all', 'طاقة', 'قدرات', 'أسطوري'].map(f => `<button class="chip ${filter === f ? 'active' : ''}" data-f="${f}">${f === 'all' ? 'الكل' : f}</button>`).join('')}</div>
       ${list.length ? `<div class="grid cards" style="margin-top:10px">${list.map(c => cardTile(c)).join('')}</div>`
       : emptyState('🃏', 'لسه مفيش كروت في الفلتر ده.', 'شوف الباقات', '#/market/packages')}
       <button class="btn ghost block" style="margin-top:18px" id="craft-btn">🛠️ صنّع كارت</button>
     </div>`;
+    setBadge('#/cards', d.cards.length);
     app.querySelectorAll('.chip').forEach(b => b.onclick = () => { filter = b.dataset.f; draw(); });
     wireCardFlip(app);
     document.getElementById('craft-btn').onclick = () => openCraft(d.cards);
@@ -1002,38 +1462,65 @@ function openCraft(cards) {
 
 /* ---------- السوق ---------- */
 async function marketPage(args) {
+  document.querySelectorAll('#tm-panel,#tm-scrim').forEach(n => n.remove());
   const first = args[0] || '';
   if (first && /^\d+$/.test(first)) return marketDetail(Number(first));
   const sub = ['mine', 'watch', 'packages'].includes(first) ? first : 'items';
   app.innerHTML = skeleton();
-  const tabs = [['items', 'السوق'], ['mine', 'عروضي'], ['watch', 'متابعاتي'], ['packages', 'الباقات']];
+  const tabs = [['items', L('السوق', 'Market')], ['mine', L('عروضي', 'My orders')], ['watch', L('متابعاتي', 'Watchlist')], ['packages', L('الباقات', 'Packs')]];
   let body = '';
+  let filtersHTML = '';
   if (sub === 'items') {
     const q = new URLSearchParams(location.hash.split('?')[1] || '');
-    const d = await api('/api/market?' + q.toString());
-    body = `<div class="searchbar" style="margin-bottom:10px">${ICONS.search}
-        <input id="m-search" placeholder="دوّر على كارت" value="${esc(q.get('q') || '')}">
-        <button class="btn dark sm" id="m-search-go">دوّر</button></div>
-      <div class="chips">
-        ${[['', 'الكل'], ['common', 'عادي'], ['rare', 'نادر'], ['epic', 'ملحمي'], ['legendary', 'أسطوري']].map(([v, l]) => `<button class="chip ${(q.get('rarity') || '') === v ? 'active' : ''}" data-r="${v}">${l}</button>`).join('')}
-        <button class="chip ${q.get('sort') === 'price_asc' ? 'active' : ''}" data-s="price_asc">أرخص الأول</button>
-        <button class="chip ${q.get('sort') === 'rarity' ? 'active' : ''}" data-s="rarity">الأعلى تصنيف</button>
-        <button class="chip ${q.get('has_buys') === '1' ? 'active' : ''}" data-b="1">فيه طلبات شراء</button>
-      </div>
-      ${d.items.length ? `<div class="list">${d.items.map(m => {
-      const prev = m.prev_price || m.market_price;
-      const chg = prev ? Math.round((m.market_price - prev) / prev * 100) : 0;
-      const dir = chg > 0 ? 'up' : chg < 0 ? 'down' : 'flat';
-      const spark = (m.spark && m.spark.length > 1) ? m.spark : [prev, m.market_price];
-      return `<a class="mrow r-${esc(m.rarity)}" href="#/market/${m.id}">
-        <span class="thumb" style="--c1:var(--rc);--c2:#3B3468"><span>${m.emoji || '🃏'}</span><i class="mpw">${m.power}</i></span>
-        <span class="mmid"><span class="mname">${esc(m.name)}</span>
-          <span class="mmeta"><span class="mtag">${RARITY[m.rarity] || ''}</span><span class="mtag">بيع ${m.sells}</span><span class="mtag">شراء ${m.buys}</span></span></span>
-        <span class="mprice"><span class="mp">${m.market_price}<i>كوين</i></span>
-          <span class="delta ${dir}">${dir === 'flat' ? '—' : (dir === 'up' ? '▲' : '▼') + ' ' + ltr(Math.abs(chg) + '%')}</span>
-          ${sparkline(spark, dir !== 'down')}</span>
-      </a>`;
-    }).join('')}</div>` : emptyState('🛒', 'السوق فاضي دلوقتي. اعرض كارت من كروتك وابدأ.', 'كروتي', '#/cards')}`;
+    const [d, mine] = await Promise.all([
+      api('/api/market?' + q.toString()),
+      api('/api/cards').catch(() => ({ cards: [] }))
+    ]);
+    const ownedByDef = {};
+    (mine.cards || []).forEach(c => { if (!c.locked && c.tradeable) (ownedByDef[c.definitionId] = ownedByDef[c.definitionId] || []).push(c); });
+    const rar = [['', L('الكل', 'All')], ['common', 'Common'], ['rare', 'Rare'], ['epic', 'Epic'], ['legendary', 'Legend']];
+    const bandPct = Number(d.bandPct) || 15;
+    const lowOf = m => Math.max(m.min_price, Math.floor(m.market_price * (1 - bandPct / 100)));
+    const highOf = m => Math.min(m.max_price, Math.ceil(m.market_price * (1 + bandPct / 100)));
+    const items = d.items || [];
+    const ctx = { d, lowOf, highOf, watching: new Set(d.watch || []), ownedByDef, bandPct };
+    S.tmCtx = ctx;
+    const selId = (S.tmSel && items.some(i => i.id === S.tmSel)) ? S.tmSel : (items[0] ? items[0].id : null);
+    S.tmSel = selId;
+    const lz = await api('/api/player-cards').catch(() => ({ listings: [], coins: 0, feePct: 10 }));
+    const plRows = (lz.listings || []).map(l => `<div class="pl-row">
+        <span class="pl-art">${l.image ? `<img src="${l.image}" alt="${esc(l.name)}" loading="lazy">` : `<span class="fut fcard sz-sm r-${l.rarity}"><span class="fut-3d">${fifaCardInner({ name: l.name, power: l.power, rarity: l.rarity, emoji: l.emoji, color1: l.color1, color2: l.color2, category: l.category }, { size: 'sm' })}</span></span>`}</span>
+        <span class="pl-body"><b>${esc(l.name)}</b><span>${RARITY[l.rarity] || l.rarity} · ${L('بايعه', 'Seller')}: ${esc(l.seller_name || '')}</span></span>
+        <span class="pl-price num">${nf(l.price)}<i>${L('كوين', 'coins')}</i></span>
+        ${l.mine ? `<span class="pl-mine">${L('عرضك', 'Yours')}</span>`
+      : `<button class="pl-buy" data-buy-listing="${l.order_id}" data-name="${esc(l.name)}" data-price="${l.price}">${L('اشتري', 'BUY')}</button>`}
+      </div>`).join('');
+    const plSec = `<div class="pl-sec">
+        <div class="pl-h"><b>${L('كروت اللاعبين', 'Player cards')}</b>
+          <span class="muted small">${(lz.listings || []).length ? `${lz.listings.length} ${L('كارت معروض', 'listed')}` : L('مفيش كروت معروضة دلوقتي', 'Nothing listed right now')}</span></div>
+        ${plRows ? `<div class="pl-list">${plRows}</div>`
+      : `<p class="small muted pl-empty">${L('أي حد يعرض كارت من «كروتي» بيظهر هنا بسعره وبايعه.', 'Any card listed from My cards shows here with its price and seller.')}</p>`}
+      </div>`;
+    filtersHTML = `<div class="mk-filters">
+        ${rar.map(([v, l]) => `<button class="tm-chip ${(q.get('rarity') || '') === v ? 'on' : ''}" data-r="${v}">${l}</button>`).join('')}
+        <span class="mk-sep"></span>
+        <button class="tm-chip ${q.get('sort') === 'price_asc' ? 'on' : ''}" data-s="price_asc">${L('أرخص', 'Cheapest')}</button>
+        <button class="tm-chip ${q.get('sort') === 'rarity' ? 'on' : ''}" data-s="rarity">${L('الأعلى', 'Top rated')}</button>
+        <button class="tm-chip ${q.get('has_buys') === '1' ? 'on' : ''}" data-b="1">${L('عليه طلب', 'Demand')}</button>
+      </div>`;
+    body = plSec + `${items.length ? `<div class="mk-wrap">
+        <div class="mk-table">
+          <div class="mk-cap">${L(`أغلى ${Math.min(30, items.length)} كارت من ${items.length}`, `Top ${Math.min(30, items.length)} of ${items.length} cards`)}</div>
+          <div class="mk-th">
+            <span>#</span><span>${L('اللاعب', 'Player')}</span><span>OVR</span><span>POS</span>
+            <span>${L('السعر', 'Price')}</span><span>${L('الطلب', 'Demand')}</span><span>${L('تحديث', 'Refresh')}</span>
+          </div>
+          ${items.slice(0, 30).map((m, i) => mkRowHTML(m, i, ctx)).join('')}
+        </div>
+        <div class="mk-book" id="mk-book"></div>
+      </div>`
+      : emptyState('🛒', L('السوق فاضي دلوقتي. اعرض كارت من كروتك وابدأ.', 'The market is empty right now. List one of your cards to get started.'), L('كروتي', 'My cards'), '#/cards')}
+      <button class="tm-refresh" id="tm-refresh">↻ ${L('حدّث الأسعار', 'REFRESH')}</button>`;
   } else if (sub === 'mine') {
     const d = await api('/api/market/my/orders');
     const statusLabel = { open: 'نشط', filled: 'اتنفذ', cancelled: 'اتلغى', expired: 'انتهى' };
@@ -1060,24 +1547,93 @@ async function marketPage(args) {
     }
   } else {
     const d = await api('/api/packages');
-    body = `<div class="col">${d.packages.map(p => `<div class="card">
-      <div class="row between"><h3>${esc(p.name)}</h3><span class="gold">${p.price_coins} كوين</span></div>
-      <p class="small muted" style="margin:6px 0 12px">${p.card_count} كروت، منهم كروت أعلى تصنيف. الباقة بتتفتح على طول.</p>
-      <button class="btn primary block" data-buy="${p.id}" data-price="${p.price_coins}" data-name="${esc(p.name)}">اشتري الباقة</button>
+    body = `<div class="bundle-grid">${d.packages.map(p => `<div class="bundle">
+      <div class="bundle-top"><b>${esc(p.name)}</b><span class="bundle-i">ⓘ</span></div>
+      <div class="bundle-row">
+        <span class="bundle-item"><i>🃏</i><b class="num">${p.card_count}</b><em>${L('كارت', 'cards')}</em></span>
+        <span class="bundle-item"><i>🏅</i><b class="num">${L('أعلى', 'top')}</b><em>${L('تصنيف', 'tier')}</em></span>
+      </div>
+      <div class="bundle-total"><span class="num">+${p.card_count}</span> ${L('كارت', 'cards')} · <span class="num">${nf(p.price_coins)}</span> ${L('كوين', 'coins')}</div>
+      <button class="bundle-price" data-buy="${p.id}" data-price="${p.price_coins}" data-name="${esc(p.name)}">${nf(p.price_coins)} ${L('كوين', 'coins')}</button>
+      <div class="bundle-ends">${L('الباقة بتتفتح على طول', 'Opens instantly')}</div>
     </div>`).join('')}
       <p class="small muted center">الكوينز بتيجي من كود المدرّس. <a href="#/code">عندي كود</a></p></div>`;
     setTimeout(() => app.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
       confirmSheet('تأكيد الشراء', `هتشتري «${b.dataset.name}» بـ ${b.dataset.price} كوين. رصيدك الحالي ${d.coins}. تمام؟`, 'اشتري', async () => {
-        try { const r = await api('/api/packages/' + b.dataset.buy + '/buy', { method: 'POST' }); toast(r.message); marketPage(['packages']); }
+        try { const r = await api('/api/packages/' + b.dataset.buy + '/buy', { method: 'POST' }); toast(r.message); openPackSheet(r.cards, r.coins); }
         catch (e) { toast(e.message, 'bad'); }
       });
     }));
   }
-  app.innerHTML = `<div class="page">
-    <div class="tabs" style="margin:8px 0 12px">${tabs.map(([k, l]) => `<button class="tab ${sub === k ? 'active' : ''}" data-sub="${k}">${l}</button>`).join('')}</div>
+  const mkFee = S.tmCtx ? (S.tmCtx.d.feePct != null ? S.tmCtx.d.feePct : 10) : 10;
+  const mkCount = S.tmCtx ? (S.tmCtx.d.items || []).length : 0;
+  const barHTML = `<div class="mk-sticky" id="mk-sticky">
+      ${sub === 'items' ? `<div class="mk-searchrow"><span class="tm-search">${ICONS.search}<input id="m-search" placeholder="${L('دوّر على كارت', 'Search')}" value="${esc(new URLSearchParams(location.hash.split('?')[1] || '').get('q') || '')}"><button id="m-search-go">${L('دوّر', 'GO')}</button></span></div>` : ''}
+      ${sub === 'items' ? filtersHTML : ''}
+    </div>`;
+  app.innerHTML = `<div class="page market-page">
+    <div class="mk-head">
+      <div class="mk-head-top">
+        <a class="tm-back" href="#/home" aria-label="${L('رجوع', 'Back')}">‹</a>
+        <span class="tm-title">${L('سوق الانتقالات', 'Transfer Market')}</span>
+        <span class="mk-open">● ${L('السوق مفتوح', 'MARKET OPEN')}</span>
+      </div>
+      ${sub === 'items' ? `<div class="mk-stats">
+        <div class="mk-stat"><i>${L('عمولة السوق', 'EA COMMISSION TAX')}</i><b>${nf(mkFee)}%</b></div>
+        <div class="mk-stat"><i>${L('كروت متداولة', 'TRACKED CARDS')}</i><b>${nf(mkCount)}</b></div>
+        <div class="mk-stat"><i>${L('آخر تحديث', 'LAST SYNC')}</i><b>${L('الآن', 'just now')}</b></div>
+      </div>` : ''}
+      <div class="tm-tabs">${tabs.map(([k, l]) => `<button class="tm-tab ${sub === k ? 'on' : ''}" data-sub="${k}">${l}</button>`).join('')}</div>
+    </div>
+    ${barHTML}
     ${body}
   </div>`;
+  if (sub === 'items' && S.tmCtx) tmPaint(S.tmSel);
+  if (sub === 'items' && S.tmCtx) setBadge('#/market', (S.tmCtx.d.items || []).filter(i => i.buys > 0).length);
+  if (sub === 'items') mkStartTicker();
+  (() => {
+    const bar = document.getElementById('mk-sticky'), sp = document.getElementById('mk-bar-sp');
+    const setH = () => { if (bar && sp) sp.style.height = bar.offsetHeight + 'px'; };
+    setH(); setTimeout(setH, 200); window.addEventListener('resize', setH, { passive: true });
+  })();
   app.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => go('#/market' + (b.dataset.sub === 'items' ? '' : '/' + b.dataset.sub)));
+  app.querySelectorAll('[data-buy]').forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    const price = Number(b.dataset.price);
+    confirmSheet(L('تأكيد الشراء', 'Confirm purchase'),
+      `${L('هتشتري', 'You are buying')} «${b.dataset.name}» ${L('بـ', 'for')} <b>${nf(price)}</b> ${L('كوين', 'coins')}. ${L('تمام؟', 'OK?')}`,
+      L('اشتري', 'Buy'), async () => {
+        try { const r = await api('/api/market/orders', { method: 'POST', body: { side: 'buy', definition_id: Number(b.dataset.buy), price } }); toast(r.message); marketPage(['items']); }
+        catch (err) { toast(err.message, 'bad'); }
+      });
+  });
+  app.querySelectorAll('[data-buy-listing]').forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    const price = Number(b.dataset.price);
+    confirmSheet(L('تأكيد الشراء', 'Confirm purchase'),
+      `${L('هتشتري', 'You are buying')} «${b.dataset.name}» ${L('بـ', 'for')} <b>${nf(price)}</b> ${L('كوين', 'coins')}. ${L('الكارت هيخرج من كروت البايع ويدخل كروتك على طول.', 'The card moves from the seller to you right away.')}`,
+      L('اشتري', 'Buy'), async () => {
+        try {
+          const r = await api('/api/player-cards/' + b.dataset.buyListing + '/buy', { method: 'POST' });
+          toast(r.message); marketPage(['items']);
+        } catch (err) { toast(err.message, 'bad'); }
+      });
+  });
+  app.querySelectorAll('[data-sell]').forEach(b => b.onclick = async (e) => {
+    e.stopPropagation();
+    const row = b.closest('.mkt-row');
+    try {
+      const dd = await api('/api/market/' + row.dataset.def);
+      openSellSheet({ id: Number(b.dataset.sell), name: dd.definition.name, marketPrice: dd.market.market_price }, dd.band);
+    } catch (err) { toast(err.message, 'bad'); }
+  });
+  app.querySelectorAll('.mk-row').forEach(c => c.onclick = () => { tmPaint(Number(c.dataset.def)); });
+  const rf = document.getElementById('tm-refresh');
+  if (rf) rf.onclick = () => marketPage(['items']);
+  app.querySelectorAll('.mkt-row').forEach(r => r.onclick = (e) => {
+    if (e.target.closest('button')) return;
+    go('#/market/' + r.dataset.def);
+  });
   const search = document.getElementById('m-search');
   if (search) {
     document.getElementById('m-search-go').onclick = () => {
@@ -1102,6 +1658,221 @@ async function marketPage(args) {
     if (q.get('has_buys')) q.delete('has_buys'); else q.set('has_buys', '1');
     location.hash = '#/market?' + q.toString(); render();
   });
+}
+
+/* ---------- لوحة كارت السوق (شكل FC Mobile) ---------- */
+function tmPanelHTML(m, ctx) {
+  const { lowOf, highOf, watching, ownedByDef } = ctx;
+  const own = ownedByDef[m.id] || [];
+  const chg = m.prev_price ? Math.round((m.market_price - m.prev_price) / m.prev_price * 100) : 0;
+  const dir = chg > 0 ? '▲' : chg < 0 ? '▼' : '';
+  return `<div class="tm-grip"></div><button class="tm-close" id="tm-close" aria-label="close">✕</button>
+    <div class="tm-panel-top">
+      ${cardTile({ name: m.name, rarity: m.rarity, power: m.power, emoji: m.emoji, category: m.category }, { size: 'md', noOpen: true })}
+      <div>
+        <div class="tm-panel-name">${esc(m.name)}</div>
+        <div class="tm-panel-meta">${RARITY[m.rarity] || ''} · ${L('قوة', 'PWR')} ${nf(m.power)}${dir ? ` · <b style="color:${chg > 0 ? '#7BE3A2' : '#F0705F'}">${dir} ${ltr(Math.abs(chg) + '%')}</b>` : ''}</div>
+        <div class="tm-watch"><span>${L('تابع الكارت', 'Watch player')}</span><span class="tm-switch ${watching.has(m.id) ? 'on' : ''}" id="tm-watch" role="switch" aria-checked="${watching.has(m.id)}"></span></div>
+      </div>
+    </div>
+    <div class="tm-rows">
+      <div class="tm-row cur"><span>${L('السعر الحالي', 'Current value')}</span><b>${nf(m.market_price)}</b></div>
+      <div class="tm-row"><span>${L('أرخص سعر', 'Lowest value')}</span><b>${nf(lowOf(m))}</b></div>
+      <div class="tm-row"><span>${L('أعلى سعر', 'Highest value')}</span><b>${nf(highOf(m))}</b></div>
+      <div class="tm-row"><span>${L('عروض بيع', 'Sale qty')}</span><b>${nf(m.sells)}</b></div>
+      <div class="tm-row"><span>${L('طلبات شراء', 'Purchase qty')}</span><b>${nf(m.buys)}</b></div>
+    </div>
+    <button class="bp-btn" id="tm-buy">${L('اشتري', 'PURCHASE')} · ${nf(m.market_price)}</button>
+    ${own.length ? `<button class="bp-btn dim" id="tm-sell" style="margin-top:7px">${L('بيع كارت من عندك', 'SELL one of yours')}</button>` : ''}
+    <a class="tm-link" href="#/market/${m.id}">${L('التفاصيل والشارت ›', 'Details & chart ›')}</a>`;
+}
+
+function tmOpen() {
+  const p = document.getElementById('tm-panel');
+  if (!p) return;
+  p.classList.add('open');
+  const sc = document.getElementById('tm-scrim');
+  if (sc) { sc.classList.add('on'); sc.onclick = tmClose; }
+}
+function tmClose() {
+  const p = document.getElementById('tm-panel');
+  if (p) p.classList.remove('open');
+  const sc = document.getElementById('tm-scrim');
+  if (sc) sc.classList.remove('on');
+}
+
+let MKTIMER = null;
+function mkStartTicker() {
+  clearInterval(MKTIMER);
+  const tick = () => {
+    document.querySelectorAll('.mk-refresh[data-until]').forEach(el => {
+      const t = new Date(el.dataset.until).getTime() - Date.now();
+      if (!Number.isFinite(t)) { el.textContent = '—'; return; }
+      if (t <= 0) { el.textContent = '↻ ' + L('جاهز', 'READY'); el.classList.add('ready'); return; }
+      const s = Math.floor(t / 1000);
+      el.textContent = `↻ ${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    });
+  };
+  tick();
+  MKTIMER = setInterval(tick, 1000);
+}
+
+function mkRowHTML(m, i, ctx) {
+  const sel = m.id === S.tmSel;
+  const demand = m.buys > m.sells ? ['buy', L('طلب شراء عالي', 'High Buy Demand')]
+    : m.sells > m.buys ? ['sell', L('معروض كتير', 'High Sell Supply')]
+      : ['even', L('متوازن', 'Balanced')];
+  const chg = m.prev_price ? Math.round((m.market_price - m.prev_price) / Math.max(1, m.prev_price) * 100) : 0;
+  const until = m.refresh_at ? ` data-until="${esc(m.refresh_at)}"` : '';
+  return `<button class="mk-row ${sel ? 'on' : ''}" data-def="${m.id}">
+    <span class="mk-i num">${i + 1}</span>
+    <span class="mk-thumb">${m.image ? `<img class="mk-thumb-img" src="${m.image}" alt="" loading="lazy">` : `<i class="mk-mini r-${esc(m.rarity)}">${esc(m.emoji || '🃏')}</i>`}</span>
+    <span class="mk-who"><b>${esc(m.name)}</b><i class="mk-band">${progName(m.rarity)}</i></span>
+    <span class="mk-ovr num">${nf(m.power)}</span>
+    <span class="mk-pos">${posOf(m.category)}</span>
+    <span class="mk-price num">${nf(m.market_price)}<i class="mk-coin">🪙</i>${chg ? `<u class="${chg > 0 ? 'up' : 'down'}">${chg > 0 ? '▲' : '▼'}${Math.abs(chg)}%</u>` : ''}</span>
+    <span class="mk-demand ${demand[0]}">${demand[1]}</span>
+    <span class="mk-refresh num"${until}>—</span>
+  </button>`;
+}
+
+function mkSpark(spark, w = 150, h = 46) {
+  const pts = (spark || []).map(Number).filter(n => Number.isFinite(n));
+  if (pts.length < 2) return `<svg class="mk-spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><line x1="2" y1="${h - 8}" x2="${w - 2}" y2="${h - 8}" stroke="rgba(231,190,106,.35)" stroke-width="1"/></svg>`;
+  const min = Math.min(...pts), max = Math.max(...pts);
+  const span = Math.max(1, max - min);
+  const step = (w - 4) / (pts.length - 1);
+  const xy = pts.map((v, i) => [2 + i * step, h - 4 - ((v - min) / span) * (h - 10)]);
+  const line = xy.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+  const area = `2,${h - 2} ${line} ${w - 2},${h - 2}`;
+  return `<svg class="mk-spark" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <polygon points="${area}" fill="rgba(231,190,106,.14)"/>
+    <polyline points="${line}" fill="none" stroke="#E7BE6A" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${xy[xy.length - 1][0].toFixed(1)}" cy="${xy[xy.length - 1][1].toFixed(1)}" r="2.2" fill="#FFE7AE"/>
+  </svg>`;
+}
+
+function mkBookHTML(m, ctx, b) {
+  const fee = Number(b.band && b.band.fee != null ? b.band.fee : 10);
+  const sells = b.sells || [], buys = b.buys || [];
+  const low = b.band.low, high = b.band.high;
+  const known = [...new Set([...sells.map(x => x.price), ...buys.map(x => x.price)])].sort((a, c) => c - a);
+  const levels = [];
+  for (let i = 0; i < 5; i++) {
+    let price = known[i];
+    if (price == null) price = Math.round(high - (high - low) * (i / 4));
+    levels.push({
+      price,
+      sale: (sells.find(x => x.price === price) || {}).qty || 0,
+      buy: (buys.find(x => x.price === price) || {}).qty || 0
+    });
+  }
+  const lowest = sells.length ? Math.min(...sells.map(x => x.price)) : low;
+  const highest = buys.length ? Math.max(...buys.map(x => x.price)) : high;
+  const offer = lowest;
+  const maxQty = Math.max(1, Math.min(9, Number(b.openLimit || 5) - Number(b.openCount || 0)));
+  if (!S.mkQty || S.mkQty > maxQty) S.mkQty = 1;
+  const total = offer * S.mkQty;
+  const feeCut = Math.round(total * fee / 100);
+  const chg = m.prev_price ? Math.round((m.market_price - m.prev_price) / Math.max(1, m.prev_price) * 100) : 0;
+  return `<div class="mk-book-in">
+    <div class="mk-book-left">
+      <div class="mk-book-art">${cardTile({ name: m.name, rarity: m.rarity, power: m.power, emoji: m.emoji, category: m.category }, { size: 'md', noOpen: true })}</div>
+      ${mkSpark(b.spark)}
+      <div class="mk-book-name">${esc(m.name)}<i class="mk-band">${progName(m.rarity)}</i></div>
+      <div class="mk-book-meta">${L('السعر الحالي', 'Market value')} <b class="num">${nf(m.market_price)}</b>
+        ${chg ? `<u class="${chg > 0 ? 'up' : 'down'}">${chg > 0 ? '▲' : '▼'}${Math.abs(chg)}%</u>` : ''}</div>
+      <div class="tm-watch"><span>${L('تابع الكارت', 'Watch player')}</span><span class="tm-switch ${ctx.watching.has(m.id) ? 'on' : ''}" id="tm-watch" role="switch" aria-checked="${ctx.watching.has(m.id)}"></span></div>
+    </div>
+    <div class="mk-book-right">
+      <div class="mk-ladder">
+        <div class="mk-ladder-head"><span>${L('كمية البيع', 'Sale Quantity')}</span><span>${L('رسوم النقل', 'Transfer Fee')}</span><span>${L('كمية الشراء', 'Purchase Quantity')}</span></div>
+        ${levels.map(l => `<div class="mk-ladder-row">
+          <span class="q num">${l.sale || ''}</span>
+          <span class="fee num">${nf(l.price)}</span>
+          <span class="q num">${l.buy || ''}</span>
+        </div>`).join('')}
+      </div>
+      <div class="mk-book-rows">
+        <div><span>${L('أقل سعر', 'Lowest Price')}</span><b class="num">${nf(lowest)}</b></div>
+        <div><span>${L('أعلى سعر', 'Highest Price')}</span><b class="num">${nf(highest)}</b></div>
+        <div class="hl"><span>${L('عرض الشراء', 'Purchase Offer')}</span><b class="num">${nf(offer)}</b></div>
+        <div><span>${L('الرصيد الباقي', 'Remaining Balance')}</span><b class="num ${b.coins - total < 0 ? 'neg' : ''}">${nf(b.coins - total)}</b></div>
+      </div>
+      <div class="mk-buy-row">
+        <div class="mk-qty"><button id="mk-q-minus" aria-label="less">−</button><b id="mk-q-val" class="num">${S.mkQty}</b><button id="mk-q-plus" aria-label="more">+</button></div>
+        <button class="mk-buy" id="mk-buy">${L('اشتري', 'PURCHASE')} · <span class="num">${nf(total)}</span></button>
+      </div>
+      <div class="mk-fee-note">${L('عمولة السوق', 'Market commission')} ${nf(fee)}% = <b class="num">${nf(feeCut)}</b> ${L('على البائع', 'paid by seller')} · ${L('أوامر مفتوحة', 'open orders')} ${nf(b.openCount)}/${nf(b.openLimit)}</div>
+    </div>
+  </div>`;
+}
+
+async function tmPaint(id) {
+  const ctx = S.tmCtx;
+  if (!ctx) return;
+  const host = document.getElementById('mk-book');
+  if (!host) return;
+  const m = (ctx.d.items || []).find(i => i.id === id) || (ctx.d.items || [])[0];
+  if (!m) { host.innerHTML = `<div class="tm-empty">${L('اختار كارت من الجدول', 'Pick a card from the table')}</div>`; return; }
+  S.tmSel = m.id;
+  document.querySelectorAll('.mk-row').forEach(r => r.classList.toggle('on', Number(r.dataset.def) === m.id));
+  host.innerHTML = `<div class="tm-empty">…</div>`;
+  let b;
+  try { b = await api('/api/market/' + m.id + '/book'); }
+  catch (e) { host.innerHTML = `<div class="tm-empty">${esc(e.message || '')}</div>`; return; }
+  if (S.tmSel !== m.id) return;
+  host.innerHTML = mkBookHTML(m, ctx, b);
+  const qv = document.getElementById('mk-q-val');
+  const maxQty = Math.max(1, Math.min(9, Number(b.openLimit || 5) - Number(b.openCount || 0)));
+  const repaint = () => { const fresh = mkBookHTML(m, ctx, b); host.innerHTML = fresh; wire(); };
+  function wire() {
+    const minus = document.getElementById('mk-q-minus');
+    const plus = document.getElementById('mk-q-plus');
+    if (minus) minus.onclick = () => { S.mkQty = Math.max(1, S.mkQty - 1); repaint(); };
+    if (plus) plus.onclick = () => { S.mkQty = Math.min(maxQty, S.mkQty + 1); repaint(); };
+    const watch = document.getElementById('tm-watch');
+    if (watch) watch.onclick = async () => {
+      try {
+        const r = await api('/api/market/watch/' + m.id, { method: 'POST' });
+        if (r.watching) ctx.watching.add(m.id); else ctx.watching.delete(m.id);
+        watch.classList.toggle('on', !!r.watching);
+        watch.setAttribute('aria-checked', String(!!r.watching));
+        toast(r.watching ? L('بقى في متابعاتك', 'Added to your watchlist') : L('شلناه من المتابعات', 'Removed from watchlist'));
+      } catch (e) { toast(e.message, 'bad'); }
+    };
+    const buy = document.getElementById('mk-buy');
+    if (buy) buy.onclick = () => {
+      const offer = Math.min(...(b.sells.length ? b.sells.map(x => x.price) : [b.band.low]));
+      const qty = S.mkQty;
+      confirmSheet(L('تأكيد الشراء', 'Confirm purchase'),
+        `${L('هتشتري', 'Buying')} <b>${qty}</b> × «${esc(m.name)}» ${L('بـ', 'at')} <b>${nf(offer)}</b> ${L('كوين', 'coins')} = <b>${nf(offer * qty)}</b>. ${L('تمام؟', 'OK?')}`,
+        L('اشتري', 'Buy'), async () => {
+          let done = 0;
+          try {
+            for (let i = 0; i < qty; i++) {
+              await api('/api/market/orders', { method: 'POST', body: { side: 'buy', definition_id: m.id, price: offer } });
+              done++;
+            }
+            toast(L(`تم، ${done} طلب في السوق`, `Done, ${done} order(s) placed`));
+          } catch (e) { toast(e.message, 'bad'); }
+          S.mkQty = 1;
+          marketPage(['items']);
+        });
+    };
+  }
+  wire();
+}
+function openPackSheet(cards, coins) {
+  beep('pack'); if (window.PPLX) window.PPLX.confetti(120);
+  const list = (cards || []).slice(0, 6);
+  sheet(`<div class="pack-sheet">
+    <h3>${L('فتحت الباقة 🎉', 'Pack opened 🎉')}</h3>
+    <p class="small muted" style="text-align:center">${L('الكروت دي اتضافت لكروتك', 'These cards were added to your collection')}</p>
+    <div class="pack-grid">${list.map(c => cardTile({ ...c, tradeable: true }, { noOpen: true })).join('')}</div>
+    <button class="btn primary block" id="pack-done">${L('تمام', 'Done')}</button>
+  </div>`);
+  document.getElementById('pack-done').onclick = () => { closeSheet(); go('#/cards'); };
 }
 
 async function marketDetail(defId) {
@@ -1529,62 +2300,101 @@ async function assignmentPage(id) {
 }
 
 /* ---------- حسابي ---------- */
+function openAvatarSheet() {
+  const list = ['🦊', '🐼', '🦁', '🐧', '🐨', '🦉', '🐯', '🐸', '🐺', '🦄', '🐵', '🐙', '🦖', '👾', '🎯', '🚀'];
+  sheet(`<h3>${L('اختار صورتك', 'Pick your avatar')}</h3>
+    <div class="av-grid">${list.map(a => `<button class="av-pick" data-av="${a}">${a}</button>`).join('')}</div>`);
+  modalRoot.querySelectorAll('[data-av]').forEach(b => b.onclick = async () => {
+    try { const r = await api('/api/me/avatar', { method: 'POST', body: { avatar: b.dataset.av } }); S.user = r.user; closeSheet(); profilePage(); }
+    catch (e) { toast(e.message, 'bad'); }
+  });
+}
+
 async function profilePage() {
   app.innerHTML = skeleton();
-  const d = await api('/api/me');
+  const d = await api('/api/profile');
   const u = d.user;
-  app.innerHTML = `<div class="page">
-    <div class="home-head">
-      ${rankRing(u.rank, u.avatar)}
-      <div class="hh-info"><span class="lbl">حسابي</span>
-        <h2 style="font-size:20px">${esc(u.name)}</h2>
-        <div class="row" style="gap:7px;margin-top:5px;flex-wrap:wrap">${rankBadge(u.rank)}<span class="small muted">${esc(u.group || '')}</span></div>
-        <span class="hh-sub">${u.points} نقطة · ${u.coins} كوين</span>
+  const lvlPct = Math.min(100, Math.round((d.level.into / d.level.need) * 100));
+  const troPct = Math.min(100, Math.round(((d.trophies.value % d.trophies.need) / d.trophies.need) * 100));
+  const stat = (label, value) => `<div class="pstat"><span>${label}</span><b>${value}</b></div>`;
+  app.innerHTML = `<div class="page profile8">
+    <div class="p8-head">
+      <div class="p8-av">
+        <div class="p8-avframe">${esc(u.avatar || '🙂')}</div>
+        <span class="p8-days">🔥 ${nf(d.days)} ${L('يوم', 'Days')}</span>
+      </div>
+      <div class="p8-id">
+        <div class="p8-name"><b>${esc(u.name)}</b><button class="p8-edit" id="edit-avatar">✏️</button></div>
+        <div class="p8-row"><span class="p8-flag">🇪🇬</span> ${L('مصر', 'Egypt')}</div>
+        <div class="p8-row"><span>${L('معرّف فريد', 'Unique ID')}: <b dir="ltr">${d.unique_id}</b></span></div>
+        <div class="p8-row muted small">${esc(u.group || '')} · ${esc(u.rank.label || '')}</div>
       </div>
     </div>
-    <div class="list">
-      <a class="item" href="#/study"><span class="lead">📚</span><span class="body"><b>عالم المحاضرات</b><span>حصص، واجبات، حضور ودرجات</span></span><span class="trail">›</span></a>
-      <a class="item" href="#/home"><span class="lead">🎮</span><span class="body"><b>عالم اللعبة</b><span>كروت، سوق، ماتشات ورانك</span></span><span class="trail">›</span></a>
-      <button class="item" id="sound-toggle"><span class="lead" id="sound-ico">${SND.on ? '🔊' : '🔇'}</span><span class="body"><b>الأصوات</b><span>نغمة صغيرة عند الفوز والخسارة</span></span><span class="trail" id="sound-state">${SND.on ? 'شغال' : 'مقفول'}</span></button>
-      <button class="item" id="edit-avatar"><span class="lead">🙂</span><span class="body"><b>اسمي وصورتي</b><span>${esc(u.name)}</span></span><span class="trail">›</span></button>
-      <button class="item" id="pw"><span class="lead">🔒</span><span class="body"><b>كلمة السر</b><span>لو نسيتها كلّم المدرّس</span></span><span class="trail">›</span></button>
-      <a class="item" href="#/notifications"><span class="lead">🔔</span><span class="body"><b>إشعاراتي</b><span>واجبات، ماتشات، كروت</span></span><span class="trail">›</span></a>
-      <a class="item" href="#/privacy"><span class="lead">🛡️</span><span class="body"><b>خصوصيتي</b><span>مين بيشوف بياناتك</span></span><span class="trail">›</span></a>
-      <button class="item" id="help"><span class="lead">❓</span><span class="body"><b>مساعدة</b><span>إزاي تلعب وتكسب</span></span><span class="trail">›</span></button>
-      <button class="item" id="logout"><span class="lead">🚪</span><span class="body"><b>خروج</b><span>تسجيل الخروج من حسابك</span></span><span class="trail">›</span></button>
+
+    <div class="p8-blocks">
+      <div class="p8-block"><span>${L('مستوى الحساب', 'Level progress')}</span>
+        <div class="p8-bar"><i style="width:${lvlPct}%"></i></div>
+        <b class="num" dir="ltr">${nf(u.points)} / ${nf(d.level.value * d.level.need)}</b><i class="p8-badge">${d.level.value}</i></div>
+      <div class="p8-block"><span>${L('الكؤوس', 'Trophies')}</span>
+        <div class="p8-bar gold"><i style="width:${troPct}%"></i></div>
+        <b class="num" dir="ltr">${nf(d.trophies.value)} / ${nf(d.trophies.need)}</b><i class="p8-badge gold">🏆</i></div>
+      <div class="p8-block"><span>${L('الرانك', 'Rank')}</span>
+        <div class="p8-ranklabel">${esc(u.rank.label || '')}</div>
+        <b class="num" dir="ltr">${nf(u.position)} / ${nf(u.totalStudents)}</b><i class="p8-badge">🎖️</i></div>
     </div>
-    ${u.role !== 'student' ? `<a class="btn gold block" href="#/admin" style="margin-top:18px">لوحة الأدمن</a>` : ''}
-    <p class="small muted center" style="margin-top:18px">دوري البايثون · نسخة 1.0</p>
+
+    <div class="p8-cardrow">${cardTile({ id:'me', name:(S.user||{}).name||'أنا', power:Math.max(40,Math.min(99,Math.round(52+((S.user||{}).points||0)/22))), category:'', rarity:(((S.user||{}).points||0)>=800?'legendary':((S.user||{}).points||0)>=300?'epic':((S.user||{}).points||0)>=100?'rare':'common'), emoji:(S.user||{}).avatar||'🙂', isMe:true, tradeable:false }, { size:'md' })}<span>${L('كارتك الشخصي', 'Your card')}</span></div>
+
+    <div class="p8-stats">
+      <h3>${L('إحصائيات اللاعب', 'Player stats')}</h3>
+      <div class="p8-grid">
+        ${stat(L('مباريات ملعوبة', 'Games played'), nf(d.played))}
+        ${stat(L('مكسبة', 'Games won'), nf(d.won))}
+        ${stat(L('نسبة الفوز', 'Win %'), d.winPct + '%')}
+        ${stat(L('أطول سلسلة', 'Win streak'), nf(d.streak))}
+        ${stat(L('رصيد الكوينز', 'Coins'), nf(u.coins))}
+        ${stat(L('إجابات صح', 'Correct answers'), nf(d.answers))}
+        ${stat(L('نقاطك', 'Points'), nf(u.points))}
+        ${stat(L('ترتيبك', 'Position'), nf(u.position))}
+      </div>
+    </div>
+
+    <div class="p8-badges">
+      <h3>${L('شارات الأماكن', 'Venue badges')}</h3>
+      <div class="p8-brow">
+        ${d.badges.map(b => `<div class="p8-badge-item ${b.earned ? 'on' : (b.progress ? 'mid' : 'off')}">
+          ${venueRewardRing(b, { size: 58, stroke: 5 })}
+          <b>${esc(b.name)}</b>
+          <span>${esc(b.reward_card ? b.reward_card.name : L('كارت المكان', 'Venue card'))}</span>
+        </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="list" style="margin-top:14px">
+      <a class="item" href="#/report"><span class="lead">📄</span><span class="body"><b>${L('تقريري الأسبوعي', 'My weekly report')}</b></span><span class="trail">›</span></a>
+      <a class="item" href="#/wallet"><span class="lead">🪙</span><span class="body"><b>${L('المحفظة', 'Wallet')}</b><span>${L('كوينز، تحويلات، سجل', 'Coins, transfers, history')}</span></span><span class="trail">›</span></a>
+      <button class="item" id="sound-toggle"><span class="lead" id="sound-ico">${SND.on ? '🔊' : '🔇'}</span><span class="body"><b>${L('الأصوات', 'Sound')}</b></span><span class="trail" id="sound-state">${SND.on ? L('شغال', 'On') : L('مقفول', 'Off')}</span></button>
+      <button class="item" id="pw"><span class="lead">🔒</span><span class="body"><b>${L('كلمة السر', 'Password')}</b></span><span class="trail">›</span></button>
+      <a class="item" href="#/notifications"><span class="lead">🔔</span><span class="body"><b>${L('إشعاراتي', 'Notifications')}</b></span><span class="trail">›</span></a>
+      <button class="item" id="logout"><span class="lead">🚪</span><span class="body"><b>${L('خروج', 'Log out')}</b></span><span class="trail">›</span></button>
+    </div>
+    ${u.role !== 'student' ? `<a class="btn gold block" href="#/admin" style="margin-top:14px">${L('لوحة الأدمن', 'Admin panel')}</a>` : ''}
   </div>`;
+
+  document.getElementById('edit-avatar').onclick = () => openAvatarSheet();
+  document.getElementById('logout').onclick = async () => {
+    try { await api('/api/auth/logout', { method: 'POST' }); S.user = null; go('#/'); } catch (e) { }
+  };
   document.getElementById('sound-toggle').onclick = () => {
     const on = toggleSound();
     document.getElementById('sound-ico').textContent = on ? '🔊' : '🔇';
-    document.getElementById('sound-state').textContent = on ? 'شغال' : 'مقفول';
-    if (on) beep('ok');
+    document.getElementById('sound-state').textContent = on ? L('شغال', 'On') : L('مقفول', 'Off');
   };
-  document.getElementById('edit-avatar').onclick = () => {
-    sheet(`<h3>اختار أفاتارك</h3><div class="grid" style="grid-template-columns:repeat(5,1fr);gap:10px;margin-top:14px">
-      ${['🙂', '🦊', '🐼', '🦁', '🐧', '🐨', '🦉', '🐯', '🐸', '🐺', '🦄', '🐙'].map(a => `<button class="btn ghost" data-av="${a}" style="font-size:26px">${a}</button>`).join('')}</div>`);
-    modalRoot.querySelectorAll('[data-av]').forEach(b => b.onclick = async () => {
-      const r = await api('/api/me/avatar', { method: 'POST', body: { avatar: b.dataset.av } });
-      S.user = r.user; closeSheet(); toast('اتغيّر الأفاتار'); profilePage();
-    });
-  };
-  document.getElementById('pw').onclick = () => sheet(`<h3>كلمة السر</h3><p class="small muted" style="margin:10px 0 16px">كلمة السر بتتغير عن طريق المدرّس. كلّمه في الحصة وهو هيعملك واحدة جديدة.</p><button class="btn ghost block" onclick="document.getElementById('modal-root').innerHTML=''">تمام</button>`);
-  document.getElementById('help').onclick = () => sheet(`<h3>مساعدة سريعة</h3>
-    <div class="col small" style="margin:12px 0 16px;line-height:1.9">
-      <p>• <b>النقاط</b> بتيجي من الحضور والواجبات والأسئلة في الحصة، والغياب بينقص.</p>
-      <p>• <b>الكوينز</b> بتيجي من كود المدرّس أو مكافآت الأماكن، وبتشتري بيها كروت.</p>
-      <p>• <b>الماتش</b>: تختار مكان، وتعمل غرفة، وتبعت الكود لصاحبك.</p>
-      <p>• لو حصلت مشكلة في الدخول، كلّم المدرّس.</p></div>
-    <button class="btn primary block" onclick="document.getElementById('modal-root').innerHTML=''">تمام</button>`);
-  document.getElementById('logout').onclick = () => confirmSheet('خروج', 'هتخرج من حسابك على الجهاز ده.', 'خروج', async () => {
-    await api('/api/auth/logout', { method: 'POST' });
-    S.user = null; go('#/'); render();
-  }, true);
+  document.getElementById('pw').onclick = () => sheet(`<h3>${L('كلمة السر', 'Password')}</h3>
+    <p class="small muted" style="margin:10px 0 16px">${L('لو نسيتها كلّم المدرّس وهو يعمللك واحدة جديدة من اللوحة.', 'If you forget it, ask your teacher to reset it from the panel.')}</p>
+    <button class="btn primary block" onclick="document.getElementById('modal-root').innerHTML=''">${L('تمام', 'OK')}</button>`);
 }
 
-/* ---------- المحفظة والأكواد ---------- */
 async function walletPage() {
   app.innerHTML = skeleton();
   const d = await api('/api/wallet');
@@ -1642,7 +2452,7 @@ async function leaderboardPage() {
   const period = (location.hash.split('?')[1] || 'term=term').replace('period=', '').split('&')[0] || 'term';
   const d = await api('/api/leaderboard?period=' + period);
   app.innerHTML = `<div class="page">
-    <h2 style="margin:8px 0 12px">ترتيبي</h2>
+    <h2 style="margin:8px 0 12px">${L('ترتيبي','My rank')}</h2>
     <div class="tabs" style="margin-bottom:14px">
       ${[['week', 'الأسبوع'], ['month', 'الشهر'], ['term', 'الترم']].map(([k, l]) => `<button class="tab ${period === k ? 'active' : ''}" data-p="${k}">${l}</button>`).join('')}
     </div>
@@ -1667,7 +2477,7 @@ async function pointsPage() {
   app.innerHTML = `<div class="page">
     <a href="#/home" class="small">‹ الرئيسية</a>
     <h2 style="margin:10px 0 4px">سجل نقاطي</h2>
-    <p class="muted small" style="margin-bottom:14px">المجموع: <b class="green">${d.total}</b> نقطة</p>
+    <p class="muted small" style="margin-bottom:14px">${L('المجموع','Total')}: <b class="green">${d.total}</b> ${L('نقطة','pts')}</p>
     ${d.events.length ? `<div class="list">${d.events.map(e => `<div class="item">
       <span class="lead">${e.delta > 0 ? '➕' : '➖'}</span>
       <span class="body"><b>${esc(e.reason || e.rule_code)}</b><span>${fmtShort(e.created_at)}</span></span>
@@ -1705,8 +2515,8 @@ async function privacyPage() {
 }
 
 /* ---------- الأماكن (شاشة عالم اللعبة) ---------- */
-const VENUE_SLUGS = { 'القاهرة': 'cairo', 'باريس': 'paris', 'لندن': 'london', 'دبي': 'dubai', 'روما': 'rome', 'سيدني': 'sydney', 'نيويورك': 'newyork', 'طوكيو': 'tokyo', 'ريو': 'rio', 'لاس فيجاس': 'vegas' };
-const HALL_LATIN = { cairo: 'CAIRO KASBAH', paris: 'PARIS PALAIS', london: 'LONDON PALACE', dubai: 'DUBAI MARINA', rome: 'ROME COLOSSEUM', sydney: 'SYDNEY HARBOUR', newyork: 'NEW YORK PLAZA', tokyo: 'TOKYO TEMPLE', rio: 'RIO CARNAVAL', vegas: 'LAS VEGAS STRIP' };
+const VENUE_SLUGS = { 'Cairo Kasbah': 'cairo', 'Rome Colosseum': 'rome', 'Dubai Marina': 'dubai', 'London Palace': 'london', 'Tokyo Temple': 'tokyo', 'Las Vegas Strip': 'vegas', 'Sydney Harbour': 'sydney', 'Rio Carnaval': 'rio', 'New York Plaza': 'newyork', 'Paris Palais': 'paris' };
+const HALL_LATIN = { cairo: 'CAIRO HALL', alex: 'ALEX ARENA', dubai: 'DUBAI GOLD', london: 'LONDON HALL', tokyo: 'TOKYO WARRIOR HALL', vegas: 'VEGAS MANSION' };
 const VENUE_EMOJI = { cairo: '🏛️', alex: '🌊', dubai: '🏙️', london: '🌫️', tokyo: '🗼', vegas: '🎰' };
 
 const nf = (n) => new Intl.NumberFormat('en-US').format(Math.max(0, Math.round(Number(n) || 0)));
@@ -1873,155 +2683,613 @@ function hallScene(slug, accent) {
   </svg>`;
 }
 
+function langToggleHTML() {
+  return `<div class="ui-toggles">
+    <button class="ui-btn" data-lang-toggle title="العربية / English">${I18N.lang === 'en' ? 'AR' : 'EN'}</button>
+    <button class="ui-btn" data-theme-toggle title="لايت / دارك">${I18N.theme === 'dark' ? '☀️' : '🌙'}</button>
+  </div>`;
+}
+
+function wireToggles(root) {
+  root.querySelectorAll('[data-lang-toggle]').forEach(b => b.onclick = () => setLang(I18N.lang === 'en' ? 'ar' : 'en'));
+  root.querySelectorAll('[data-theme-toggle]').forEach(b => b.onclick = () => setTheme(I18N.theme === 'dark' ? 'light' : 'dark'));
+}
+
+/* ============ شعار المكان بشكل باريس بالاس ============ */
+const VENUE_META = {
+  cairo:  { city: 'CAIRO',     sub: 'KASBAH',       accent: '#E9C06A', flags: ['#CE1126', '#FFFFFF', '#0B0B0B'], sky: '#7A4E14' },
+  rome:   { city: 'ROME',      sub: 'COLOSSEUM',    accent: '#E8C878', flags: ['#009246', '#FFFFFF', '#CE2B37'], sky: '#6F4A16' },
+  sydney: { city: 'SYDNEY',    sub: 'HARBOUR',      accent: '#E8C48A', flags: ['#1B2A6B', '#FFFFFF', '#CE1126'], sky: '#5F4318' },
+  rio:    { city: 'RIO',       sub: 'CARNIVAL',     accent: '#4FE0C2', flags: ['#009C3B', '#FFDF00', '#002776'], sky: '#0A3A32' },
+  newyork:{ city: 'NEW YORK',  sub: 'PLAZA',        accent: '#FFB066', flags: ['#1B2A6B', '#FFFFFF', '#CE1126'], sky: '#5A2A08' },
+  paris:  { city: 'PARIS',     sub: 'PALAIS',       accent: '#C2A8FF', flags: ['#0055A4', '#FFFFFF', '#EF4135'], sky: '#2A1650' },
+  london: { city: 'LONDON',    sub: 'PALACE',       accent: '#A9B8E8', flags: ['#1B2A6B', '#FFFFFF', '#CE1126'], sky: '#5F4318' },
+  dubai:  { city: 'DUBAI',     sub: 'GOLD TOWER',   accent: '#E0A62B', flags: ['#00732F', '#FFFFFF', '#0B0B0B'], sky: '#7A5216' },
+  tokyo:  { city: 'TOKYO',     sub: 'WARRIOR HALL', accent: '#E88C7F', flags: ['#FFFFFF', '#CE1126', '#FFFFFF'], sky: '#5C4318' },
+  vegas:  { city: 'LAS VEGAS', sub: 'MANSION',      accent: '#E08CA0', flags: ['#1B2A6B', '#CE1126', '#FFFFFF'], sky: '#6B4A18' }
+};
+
+/* شريحة كازينو دهبية SVG */
+function goldChip(size = 26, rot = 0) {
+  const id = 'ch' + Math.random().toString(36).slice(2, 7);
+  return `<svg class="gchip" width="${size}" height="${size}" viewBox="0 0 40 40" style="transform:rotate(${rot}deg)" aria-hidden="true">
+    <defs>
+      <radialGradient id="${id}g" cx=".38" cy=".32" r=".8">
+        <stop offset="0" stop-color="#FFF0B8"/><stop offset=".55" stop-color="#E9BC4F"/><stop offset="1" stop-color="#9A6A18"/>
+      </radialGradient>
+    </defs>
+    <circle cx="20" cy="20" r="18.5" fill="url(#${id}g)" stroke="#6B4610" stroke-width="1.4"/>
+    <circle cx="20" cy="20" r="13.5" fill="none" stroke="#7A5214" stroke-width="1.2" opacity=".75"/>
+    <circle cx="20" cy="20" r="9" fill="#2A1B05" opacity=".85"/>
+    <circle cx="20" cy="20" r="6.4" fill="none" stroke="#F2D68C" stroke-width="1.1"/>
+    <g stroke="#6B4610" stroke-width="2.6" stroke-linecap="round">
+      <path d="M20 3.2v5.4M20 31.4v5.4M3.2 20h5.4M31.4 20h5.4"/>
+      <path d="M8.6 8.6l3.8 3.8M27.6 27.6l3.8 3.8M31.4 8.6l-3.8 3.8M12.4 27.6l-3.8 3.8"/>
+    </g>
+    <path d="M20 14.4l1.7 3.6 3.9.5-2.9 2.7.8 3.9-3.5-2-3.5 2 .8-3.9-2.9-2.7 3.9-.5z" fill="#F6DE9F" opacity=".9"/>
+  </svg>`;
+}
+function chipStack(w = 78, h = 54) {
+  return `<span class="gstack" style="width:${w}px;height:${h}px" aria-hidden="true">
+    ${goldChip(30, -12)}${goldChip(32, 10)}${goldChip(28, -4)}
+  </span>`;
+}
+
+/* سيلويت المدينة في الخلفية */
+function citySkyline(slug) {
+  const meta = VENUE_META[slug] || VENUE_META.cairo;
+  const blocks = (() => {
+    let out = '';
+    let x = 0;
+    const hs = [46, 68, 34, 58, 80, 40, 62, 30, 52, 72, 44, 66, 38, 56, 50];
+    let i = 0;
+    while (x < 420) {
+      const w = 16 + ((i * 7) % 22);
+      const hh = hs[i % hs.length];
+      out += `<rect x="${x}" y="${240 - hh}" width="${w}" height="${hh}" rx="2"/>`;
+      if (i % 3 === 0) out += `<rect x="${x + w / 2 - 1.6}" y="${240 - hh - 14}" width="3.2" height="14" rx="1.4"/>`;
+      x += w + 6;
+      i++;
+    }
+    return out;
+  })();
+  return `<svg class="skyline" viewBox="0 0 420 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <g fill="${meta.sky}" opacity=".55">${blocks}</g>
+    <g fill="${meta.sky}" opacity=".8" transform="translate(150,120) scale(2.1)">${venueLandmark(slug).replace(/<svg[^>]*>/, '').replace('</svg>', '').replace(/<defs>[\s\S]*?<\/defs>/, '')}</g>
+    <rect y="226" width="420" height="14" fill="${meta.sky}" opacity=".9"/>
+  </svg>`;
+}
+
+/* ريش الجناح — كل ريشة منفصلة */
+function crestFeathers(mirror) {
+  const F = [
+    { a: -66, l: 44, w: 7 }, { a: -54, l: 58, w: 8 }, { a: -42, l: 72, w: 9 },
+    { a: -30, l: 86, w: 10 }, { a: -18, l: 96, w: 10.5 }, { a: -6, l: 102, w: 11 },
+    { a: 7, l: 96, w: 10.5 }, { a: 20, l: 84, w: 9.5 }, { a: 33, l: 68, w: 8.5 }
+  ];
+  const feather = ({ a, l, w }) => `<g transform="rotate(${a})">
+      <path d="M0 0 C ${-w} ${-l * .42} ${-w * .62} ${-l * .8} 0 ${-l} C ${w * .62} ${-l * .8} ${w} ${-l * .42} 0 0 Z"
+        fill="url(#fwGrad)" stroke="#432906" stroke-width="1.2"/>
+      <path d="M0 -5 C ${-w * .3} ${-l * .46} ${-w * .18} ${-l * .78} 0 ${-l * .95}" stroke="#FFF7DC" stroke-width="1.2" opacity=".7" fill="none"/>
+      <path d="M0 -8 C ${w * .34} ${-l * .42} ${w * .24} ${-l * .7} 0 ${-l * .86}" stroke="#6B4610" stroke-width="1" opacity=".55" fill="none"/>
+      <path d="M${-w * .58} ${-l * .3} C ${-w * .52} ${-l * .48} ${-w * .3} ${-l * .6} ${-w * .12} ${-l * .68}" stroke="#7A5416" stroke-width=".9" opacity=".4" fill="none"/>
+    </g>`;
+  const coverts = [[-34, 30, 6], [-16, 40, 6.6], [2, 36, 6], [18, 26, 5.4]]
+    .map(([a, l, w]) => `<g transform="rotate(${a}) translate(0,7)">
+        <path d="M0 0 C ${-w} ${-l * .45} ${-w * .6} ${-l * .8} 0 ${-l} C ${w * .6} ${-l * .8} ${w} ${-l * .45} 0 0 Z" fill="url(#fwGrad2)" stroke="#3E2705" stroke-width="1.1"/>
+      </g>`).join('');
+  return `<g transform="translate(${mirror ? 202 : 98},142) scale(${mirror ? -1.22 : 1.22},1.22)">
+      ${F.map(feather).join('')}${coverts}
+      <ellipse cx="-6" cy="-1" rx="13" ry="10" fill="url(#fwGrad2)" stroke="#3E2705" stroke-width="1.1"/>
+    </g>`;
+}
+
+/* لفّة زخرفية دهبية */
+function goldScroll(mirror) {
+  return `<svg class="orn ${mirror ? 'r' : 'l'}" viewBox="0 0 70 90" aria-hidden="true">
+    <g fill="none" stroke="url(#ornGrad)" stroke-width="3.4" stroke-linecap="round">
+      <path d="M64 78 C 40 76, 22 62, 20 40 C 18 22, 30 10, 44 12 C 56 14, 60 28, 50 32 C 42 35, 36 27, 42 22"/>
+      <path d="M58 84 C 34 84, 12 66, 10 42"/>
+    </g>
+    <circle cx="42" cy="22" r="3" fill="#FFE9B8"/>
+  </svg>`;
+}
+
+/* شعار المكان: درع + جناحين ريش + رايات + اسم سطرين */
+function venueCrest(slug, nameAr) {
+  const meta = VENUE_META[slug] || VENUE_META.cairo;
+  const big = I18N.lang === 'en' ? meta.city : (nameAr || meta.city);
+  const small = I18N.lang === 'en' ? (nameAr || meta.sub) : meta.city;
+  const flags = meta.flags;
+  return `<div class="crest2">
+    <svg class="crest2-art" viewBox="0 0 300 200" aria-hidden="true">
+      <defs>
+        <linearGradient id="fwGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#FFF8DE"/><stop offset=".34" stop-color="#F3D089"/><stop offset=".7" stop-color="#C99A3E"/><stop offset="1" stop-color="#8A5F1C"/>
+        </linearGradient>
+        <linearGradient id="fwGrad2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#FFEFC4"/><stop offset=".6" stop-color="#D8A94E"/><stop offset="1" stop-color="#9A6A20"/>
+        </linearGradient>
+        <linearGradient id="ornGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#FFF3C8"/><stop offset=".5" stop-color="#D8A94E"/><stop offset="1" stop-color="#8A5F1C"/>
+        </linearGradient>
+        <linearGradient id="shG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2B4A8C"/><stop offset=".55" stop-color="#1B2A5E"/><stop offset="1" stop-color="#101A3C"/>
+        </linearGradient>
+        <linearGradient id="shB" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#FFF3C8"/><stop offset=".45" stop-color="#D8A94E"/><stop offset="1" stop-color="#8A5F1C"/>
+        </linearGradient>
+      </defs>
+      ${crestFeathers(false)}${crestFeathers(true)}
+      <!-- الرايات -->
+      <g transform="translate(150,30)">
+        <path d="M-74 6 C -40 -6, 40 -6, 74 6 L 74 26 C 40 14, -40 14, -74 26 Z" fill="#F6DE9F" stroke="#7A5214" stroke-width="1.4"/>
+        <g transform="translate(-60,0)">
+          <path d="M0 4 q10 -10 22 -2 l0 18 q-12 -8 -22 2 z" fill="${flags[0]}" stroke="#5A3A08" stroke-width="1"/>
+          <path d="M22 2 q10 -8 22 0 l0 18 q-12 -8 -22 0 z" fill="${flags[1]}" stroke="#5A3A08" stroke-width="1"/>
+          <path d="M44 2 q10 -8 22 0 l0 18 q-12 -8 -22 0 z" fill="${flags[2]}" stroke="#5A3A08" stroke-width="1"/>
+        </g>
+        <g transform="translate(6,0) scale(-1,1) translate(-60,0)">
+          <path d="M0 4 q10 -10 22 -2 l0 18 q-12 -8 -22 2 z" fill="${flags[0]}" stroke="#5A3A08" stroke-width="1"/>
+          <path d="M22 2 q10 -8 22 0 l0 18 q-12 -8 -22 0 z" fill="${flags[1]}" stroke="#5A3A08" stroke-width="1"/>
+          <path d="M44 2 q10 -8 22 0 l0 18 q-12 -8 -22 0 z" fill="${flags[2]}" stroke="#5A3A08" stroke-width="1"/>
+        </g>
+      </g>
+      <!-- الدرع -->
+      <g transform="translate(150,108) scale(0.95)">
+        <path d="M0 -62 L58 -44 V6 C58 42 30 66 0 78 C-30 66 -58 42 -58 6 V-44 Z" fill="url(#shB)"/>
+        <path d="M0 -54 L50 -38 V6 C50 37 26 58 0 69 C-26 58 -50 37 -50 6 V-38 Z" fill="url(#shG)" stroke="#FFE7AE" stroke-width="1.6"/>
+        <path d="M0 -54 L50 -38 V-6 C30 2 16 -2 0 -10 C-16 -2 -30 2 -50 -6 V-38 Z" fill="#fff" opacity=".1"/>
+        <path d="M0 -50 V64" stroke="#FFE7AE" stroke-width="1" opacity=".16"/>
+      </g>
+    </svg>
+    <span class="crest2-lm">${venueLandmark(slug)}</span>
+    <div class="crest2-name"><b>${esc(big)}</b><i style="--acc:${meta.accent}">${esc(small)}</i></div>
+  </div>`;
+}
+
+/* ===== بطاقة مكان مصغّرة للجريد ===== */
+/* صور الأماكن: قصّات من الصور الحقيقية + تدريج لكل مكان */
+
+
+
+
+function venueHeroCard(v, d, cls = '') {
+  const slug = v.slug || VENUE_SLUGS[v.name] || 'cairo';
+  const meta = VENUE_META[slug] || VENUE_META.cairo;
+  const stake = Number(v.entry_fee) || 0;
+  const win = Number(v.prize) || stake * 2;
+  const ok = v.unlocked && d.coins >= stake;
+  const big = I18N.lang === 'en' ? meta.city : v.name;
+  const small = I18N.lang === 'en' ? v.name : meta.city;
+  const prog = Number(v.progress != null ? v.progress : v.wins) || 0;
+  const target = Number(v.target) || 20;
+  return `<a class="vh ${cls}" href="#/venue/${v.id}" style="--acc:${meta.accent}">
+    <span class="vh-scene">${venueLandmark(slug)}<span class="vh-glow"></span></span>
+    <span class="vh-banner"><b>${esc(big)}</b><i>${esc(small)}</i><span class="vh-emblem">${venueRewardRing(v, { size: 52, stroke: 5 })}</span></span>
+    <span class="vh-stats">
+      <span class="vh-stat"><i>${L('فوز', 'Wins')}</i><b class="num">${nf(Number(v.wins) || 0)}</b></span>
+      <span class="vh-stat"><i>${L('التقدم', 'Progress')}</i><b class="num" dir="ltr">${nf(prog)}/${nf(target)}</b></span>
+      <span class="vh-stat wide"><i>${L('شرط الفوز', 'Win condition')}</i><b>${L('أسرع إجابة صح', 'Fastest correct answer')}</b></span>
+    </span>
+    <span class="vh-prize">${L('الجائزة', 'Prize')}: <b class="num">${nf(win)}</b> <em>🪙</em><span class="vh-bonus">+1</span></span>
+    <span class="vh-fee">${L('رسم الدخول', 'Entry fee')}: <b class="num">${nf(stake)}</b> <em>🪙</em></span>
+    <span class="vh-note">${v.unlocked ? L('دوس واختار خصمك', 'Tap and pick your opponent') : `${nf(v.unlock_points)} ${L('نقطة للفتح', 'points to unlock')}`}</span>
+    <span class="vh-info">ⓘ</span>
+    <span class="vh-cta ${ok ? '' : 'off'}">${v.unlocked ? (ok ? `${L('العب بـ', 'PLAY FOR')} ${nf(stake)}` : `${L('محتاج', 'NEED')} ${nf(stake)}`) : `${nf(v.unlock_points)} ${L('نقطة', 'PTS')}`}</span>
+  </a>`;
+}
+
+/* ===== المشهد والصالة الجديدة ===== */
+function lobbySceneSVG() {
+  const pockets = [[8,6],[50,2],[92,6],[2,96],[50,100],[98,96]].map(([x,y]) => `<i style="left:${x}%;top:${y}%"></i>`).join('');
+  const balls = [['#E23B2E','',74,4],['#F2C230','stripe',62,17],['#FBF6E8','',52,31],['#1E7BD6','',58,46],['#17924E','stripe',66,61],['#7B3FA0','stripe',48,78],['#E23B2E','',44,90]];
+  const ballHTML = balls.map(([c,st,sz,l]) => `<span class="ball ${st}" style="--ball:${c};width:${sz}px;height:${sz}px;left:${l}%"></span>`).join('');
+  return `<div class="scene" aria-hidden="true">
+    <div class="sc-wall"></div>
+    <div class="sc-arch a1"></div><div class="sc-arch a2"></div><div class="sc-arch a3"></div><div class="sc-arch a4"></div>
+    <div class="sc-glow"></div>
+    <div class="sc-chand"><b></b><b></b><b></b><b></b><b></b></div>
+    <div class="sc-sil s1"></div><div class="sc-sil s2"></div><div class="sc-sil s3"></div>
+    <div class="sc-table"><div class="sc-felt"></div><div class="sc-cue"></div><div class="sc-pockets">${pockets}</div></div>
+    <div class="sc-balls">${ballHTML}</div>
+    <div class="sc-vig"></div>
+  </div>`;
+}
+function trophySVG() {
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="tgp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9AE"/><stop offset=".45" stop-color="#E7B96B" stop-opacity="0"/><stop offset=".46" stop-color="#D9A64B"/><stop offset="1" stop-color="#8A5A16"/></linearGradient></defs>
+  <path d="M18 8h28v12a14 14 0 0 1-28 0z" fill="url(#tgp)" stroke="#FFE9AE" stroke-width="1.5"/>
+  <path d="M18 12H10a10 10 0 0 0 10 12M46 12h8a10 10 0 0 1-10 12" fill="none" stroke="#E7C071" stroke-width="3"/>
+  <rect x="29" y="33" width="6" height="10" fill="#C9973F"/><rect x="20" y="43" width="24" height="6" rx="2" fill="#E7C071"/>
+  <path d="M24 49h16l3 7H21z" fill="#B98431"/></svg>`;
+}
+function lobbyBallsHTML() {
+  const balls = [['#E23B2E','',70,6],['#1E7BD6','',56,18],['#F2C230','stripe',64,30],['#17924E','stripe',52,44],['#F7F1E3','',44,56],['#7B3FA0','stripe',48,70]];
+  return balls.map(([c,st,s,l]) => `<span class="ball ${st}" style="--ball:${c};width:${s}px;height:${s}px;left:${l}%"></span>`).join('');
+}
+function heroCardV2(v, d) {
+  const slug = v.slug || VENUE_SLUGS[v.name] || 'cairo';
+  const meta = VENUE_META[slug] || VENUE_META.cairo;
+  const stake = Number(v.entry_fee) || 0;
+  const win = Number(v.prize) || stake * 2;
+  const ok = v.unlocked && d.coins >= stake;
+  const big = I18N.lang === 'en' ? meta.city : v.name;
+  const small = I18N.lang === 'en' ? v.name : meta.city;
+  const prog = Number(v.progress != null ? v.progress : v.wins) || 0;
+  const target = Number(v.target) || 20;
+  const online = 12000 + (Number(v.id) || 1) * 1337;
+  const bonus = Math.max(1, Math.round(win * 0.12));
+  return `<a class="hero2 ${ok ? '' : 'locked'}" href="#/venue/${v.id}" style="--acc:${meta.accent || '#B4232A'}">
+    <span class="hero2-frame"></span><span class="hero2-shine"></span>
+    <span class="hero2-head">
+      <span class="hero2-lock"><b>${esc(big)}</b><i>${esc(small)}</i><em>${L('قاعة المحاربين', 'WARRIOR HALL')}</em></span>
+      <span class="hero2-medal">${venueRewardRing(v, { size: 58, stroke: 5.5 })}</span>
+      <span class="hero2-trophy">${trophySVG()}</span>
+    </span>
+    <span class="hero2-ribbon"><i>${L('الجائزة', 'Prize')}</i><b class="num">${nf(win)}</b><em>🪙</em><span class="hero2-bonus">+${nf(bonus)}</span></span>
+    <span class="hero2-stats">
+      <span class="hs"><i>${L('فوز', 'Wins')}</i><b class="num">${nf(Number(v.wins) || 0)}</b></span>
+      <span class="hs"><i>${L('التقدم', 'Progress')}</i><b class="num" dir="ltr">${nf(prog)}/${nf(target)}</b></span>
+      <span class="hs"><i>${L('شرط الفوز', 'Win condition')}</i><b>${L('أسرع إجابة صح', 'Fastest correct answer')}</b></span>
+    </span>
+    <span class="hero2-lines">
+      <span class="hl"><i>${L('لاعبين أونلاين', 'Players online')}</i><b class="num">${nf(online)}</b></span>
+      <span class="hl"><i>${L('رسم الدخول', 'Entry fee')}</i><b class="num">${nf(stake)} 🪙</b></span>
+    </span>
+    <span class="hero2-play"><span>${v.unlocked ? (ok ? `${L('العب بـ', 'PLAY FOR')} ${nf(stake)}` : `${L('محتاج', 'NEED')} ${nf(stake)}`) : `${nf(v.unlock_points)} ${L('نقطة', 'PTS')}`}</span></span>
+  </a>`;
+}
+/* كارت مكان في الصف: صورة + اسم + عدد الفوزات + الجايزة + الدخول + زر لعب */
+/* سلم التير: كل مكان صعوبته أعلى => كرته أغلى. الترتيب حسب قيمة الدخول. */
+const TIER_INFO = {
+  bronze:   { ar: 'برونزي',  en: 'Bronze',   ovr: '60-69', c1: '#8A5A32', c2: '#D9A46B' },
+  silver:   { ar: 'فضي',     en: 'Silver',   ovr: '70-79', c1: '#8E9AA6', c2: '#E6EDF3' },
+  gold:     { ar: 'ذهبي',    en: 'Gold',     ovr: '80-88', c1: '#A9761E', c2: '#FFDF8A' },
+  platinum: { ar: 'بلاتيني', en: 'Platinum', ovr: '89-94', c1: '#3F8F8C', c2: '#B8F0EC' },
+  elite:    { ar: 'نخبة',    en: 'Elite',    ovr: '95-97', c1: '#5B2E9E', c2: '#C79BFF' },
+  legend:   { ar: 'أسطوري',  en: 'Legend',   ovr: '98-99', c1: '#8A5A0E', c2: '#FFD86B' }
+};
+const VENUE_TIER = { cairo: 'bronze', rome: 'bronze', dubai: 'silver', london: 'silver', tokyo: 'gold',
+  sydney: 'gold', rio: 'platinum', newyork: 'platinum', paris: 'elite', vegas: 'legend' };
+const VENUE_CARD_NAME = { cairo:'Cairo Star', rome:'Rome Star', dubai:'Dubai Star', london:'London Star', tokyo:'Tokyo Star', vegas:'Vegas Star', sydney:'Sydney Star', rio:'Rio Star', newyork:'New York Star', paris:'Paris Star' };
+const VENUE_OVR = { cairo: '60-64', rome: '65-69', dubai: '70-74', london: '75-79', tokyo: '80-84',
+  sydney: '85-88', rio: '89-91', newyork: '92-94', paris: '95-97', vegas: '98-99' };
+const VENUE_CARD_OVR = { cairo: 62, rome: 67, dubai: 72, london: 77, tokyo: 82, vegas: 98,
+  sydney: 86, rio: 90, newyork: 93, paris: 96 };
+function venueCardOvr(slug, v) {
+  const p = v && v.reward_card ? Number(v.reward_card.power) : 0;
+  return Math.round(p || VENUE_CARD_OVR[slug] || 60);
+}
+function venueTier(slug) { return VENUE_TIER[slug] || 'bronze'; }
+function tierLabel(t) { const i = TIER_INFO[t] || TIER_INFO.bronze; return I18N.lang === 'en' ? i.en : i.ar; }
+function tierChipHTML(t) {
+  const i = TIER_INFO[t] || TIER_INFO.bronze;
+  return `<span class="tier-chip" style="--t1:${i.c1};--t2:${i.c2}">${L('كارت المكان', 'Venue card')}: ${tierLabel(t)}</span>`;
+}
+
+function venueRowCard(v, d, sel) {
+  const slug = v.slug || VENUE_SLUGS[v.name] || 'cairo';
+  const meta = VENUE_META[slug] || VENUE_META.cairo;
+  const stake = Number(v.entry_fee) || 0;
+  const win = Number(v.prize) || stake * 2;
+  const target = Number(v.target) || 20;
+  const prog = Math.max(0, Math.min(target, Number(v.progress != null ? v.progress : v.wins) || 0));
+  const earned = v.earned || prog >= target;
+  const tier = venueTier(slug);
+  const nm = `${meta.city} ${meta.sub}`;
+  return `<a class="vrc t-${tier} ${v.unlocked ? '' : 'locked'}" href="#/venue/${v.id}" data-vsel="${v.id}" style="--acc:${meta.accent || '#B4232A'}">
+    <span class="vrc-photo" style="background-image:url('/img/art/banner-${slug}.jpg')"></span>
+    <span class="vrc-shade" aria-hidden="true"></span>
+    <span class="vrc-body">
+      <span class="vrc-head"><b class="vrc-nm">${esc(v.name)}</b><i class="vrc-sub">${nf(target)} ${L('فوز', 'WINS')} · 1v1</i></span>
+      <span class="vrc-tier">${tierChipHTML(tier)}<i class="vrc-ovr num">OVR ${venueCardOvr(slug, v)}</i></span>
+      <span class="vrc-earn">${earned ? L('الكارت خلص ✓', 'Card earned ✓') : `${L('محتاج', 'Needs')} <b class="num">${nf(Math.max(0, target - prog))}</b> ${L('فوز للكارت', 'wins')}`}</span>
+      <span class="vrc-nums">
+        <span class="vrc-num"><i>${L('الجائزة', 'Prize')}</i><b class="num">${nf(win)}</b></span>
+        <span class="vrc-num"><i>${L('الدخول', 'Entry')}</i><b class="num">${nf(stake)}</b></span>
+        <span class="vrc-num"><i>${L('العدّاد', 'Wins')}</i><b class="num">${prog}/${target}</b></span>
+      </span>
+      <span class="vrc-play">${v.unlocked ? `${L('العب بـ', 'PLAY')} ${nf(stake)}` : `🔒 ${nf(v.unlock_points)} ${L('نقطة', 'pts')}`}</span>
+    </span>
+  </a>`;
+}
+
+
+function passCardV2(d) {
+  const pts = Number(d.points || 0), step = 1000, inStep = pts % step, left = step - inStep;
+  const pct = Math.max(4, Math.min(100, Math.round((inStep / step) * 100)));
+  return `<a class="pass2" href="#/points">
+    <span class="pass2-top"><span class="pass2-lbl">${L('مكافآت', 'Rewards')}</span><span class="pass2-lv">${L('مستوى', 'Lv')} ${nf(Math.floor(pts / step) + 1)}</span></span>
+    <span class="pass2-pts num" dir="ltr">${nf(pts)}</span>
+    <span class="pass2-bar"><i style="width:${pct}%"></i></span>
+    <span class="pass2-sub">${L('فاضل', 'Next in')} ${nf(left)}</span>
+  </a>`;
+}
+function boxTileV2(b) {
+  const ico = { daily: '🎁', weekly: '🏆', event: '🎟️' }[b.key] || '🎁';
+  const lbl = I18N.lang === 'en' ? ({ daily: 'Box 6 hours', weekly: 'Box Slot', event: 'Sydney 3 hours' }[b.key] || 'Box') : ({ daily: 'بوكس 6 ساعات', weekly: 'فتحة بوكس', event: 'سيدني 3 ساعات' }[b.key] || 'بوكس');
+  return `<button class="box2 ${b.claimable ? 'ready' : ''}" data-box="${b.key}" ${b.claimable ? '' : 'disabled'}>
+    <span class="box2-ic">${ico}</span>
+    <span class="box2-l">${lbl}</span>
+    <span class="box2-t num" ${b.claimable ? '' : `data-ends="${b.next_at}"`}>${b.claimable ? L('افتح', 'OPEN') : cdShort(new Date(b.next_at) - Date.now())}</span>
+    ${b.claimable ? '<span class="box2-ready">!</span>' : ''}
+  </button>`;
+}
+function saleTileV2() {
+  return `<a class="box2 sale" href="#/market/packages">
+    <span class="box2-ic">🏷️</span>
+    <span class="box2-l">${L('أكبر تخفيض', 'BIGGEST SALE')}</span>
+    <span class="box2-t">−30%</span>
+  </a>`;
+}
+
 async function venuesPage() {
   app.innerHTML = skeleton('list');
   const d = await api('/api/venues');
   const u = S.user || {};
-  const slugOf = (v) => v.slug || VENUE_SLUGS[v.name] || 'cairo';
-  const feat = d.venues.find(v => v.id === d.featured_id) || d.venues[0];
-  const others = d.venues.filter(v => v.id !== feat.id);
-  const pct = feat.nextReward ? Math.min(100, Math.round((feat.wins / feat.nextReward.threshold) * 100)) : 100;
   const boxLabel = { daily: 'بوكس اليوم', weekly: 'بوكس الأسبوع', event: 'بوكس الإيفنت' };
   const boxIco = { daily: '🎁', weekly: '🏆', event: '🎟️' };
+  const feat = d.venues.find(v => v.id === d.featured_id) || d.venues[0];
+  const slugOf = (v) => v.slug || VENUE_SLUGS[v.name] || 'cairo';
 
   app.innerHTML = `<div class="page hall">
-    <div class="hall-art">${hallScene(slugOf(feat), feat.accent_color)}</div>
+    <div class="hall-art"><img class="hall-rays" src="/img/art/bg-rays.png" alt="" draggable="false"></div>
     <div class="hall-in">
       <div class="hud">
-        <a class="hud-pill" href="#/wallet"><span class="hud-ic">🪙</span><b class="num">${nf(d.coins)}</b><span class="hud-plus">+</span></a>
-        <a class="hud-pill" href="#/points"><span class="hud-ic">⭐</span><b class="num">${nf(d.points)}</b></a>
-        <span class="hud-season"><span class="hud-ic">🏁</span><b class="num" data-ends="${d.season_ends_at}">${cdShort(new Date(d.season_ends_at) - Date.now())}</b></span>
-        ${langToggleHTML()}
-        <a class="hud-av" href="#/profile" aria-label="حسابي">${esc(u.avatar || '🙂')}</a>
+        <div class="hud-cur">
+          <a class="hud-pill" href="#/wallet"><span class="hud-ic">🪙</span><b class="num">${nf(d.coins)}</b><span class="hud-plus">+</span></a>
+          <a class="hud-pill" href="#/points"><span class="hud-ic">⭐</span><b class="num">${nf(d.points)}</b></a>
+          <span class="hud-pill season"><span class="hud-ic">🏁</span><b class="num" data-ends="${d.season_ends_at}">${cdShort(new Date(d.season_ends_at) - Date.now())}</b></span>
+        </div>
+        <div class="hud-acts">
+          <a class="hud-ico" href="#/market/packages" aria-label="${L('الباقات', 'Packs')}">🎁</a>
+          <a class="hud-ico" href="#/leaderboard" aria-label="${L('لوحة الصدارة', 'Leaderboard')}">🏆</a>
+          <a class="hud-ico" href="#/market" aria-label="${L('السوق', 'Market')}">🛒</a>
+          <a class="hud-ico" href="#/cards" aria-label="${L('كروتي', 'My cards')}">🔔</a>
+          ${langToggleHTML()}
+          <a class="hud-av" href="#/profile" aria-label="${L('حسابي', 'My profile')}">${esc(u.avatar || '🙂')}</a>
+        </div>
       </div>
 
-      <section class="evt">
-        <span class="evt-kick">${L('حدث الأسبوع', 'Event of the week')} · ${nf(feat.players_online)} ${I18N.lang === 'en' ? (feat.players_online === 1 ? 'player' : 'players') : (feat.players_online === 1 ? 'لاعب' : 'لاعبين')}</span>
-        <img class="venue-banner" src="/img/venues/${slugOf(feat)}.jpg" alt="${esc(feat.name)}" onerror="this.remove()">
-        <h2 class="evt-name">${esc(feat.name)}</h2>
-        <span class="evt-latin" dir="ltr">${HALL_LATIN[slugOf(feat)] || ''}</span>
-        <div class="evt-prog">
-          <div class="evt-prog-row"><span>${L('فوزك هنا', 'Your wins here')}</span><b class="num">${nf(feat.wins)}</b></div>
-          <div class="evt-bar"><i style="width:${pct}%"></i></div>
-          <div class="evt-prog-row small"><span>${feat.nextReward ? L('الجاي', 'Next') + ': ' + nf(feat.nextReward.threshold) + ' ' + L('فوز', 'wins') : L('خدت كل مكافآت المكان', 'All venue rewards claimed')}</span><span class="num">${nf(feat.wins)}/${feat.nextReward ? nf(feat.nextReward.threshold) : nf(feat.wins)}</span></div>
-        </div>
-        <div class="evt-prize">
-          <span class="evt-pc">🪙</span>
-          <span class="evt-pl">${L('الجائزة', 'Prize')}</span>
-          <b class="num">${feat.prize > 0 ? nf(feat.prize) : '—'}</b>
-        </div>
-        <div class="evt-meta">
-          <div><span>${L('لاعبين أونلاين', 'Players online')}</span><b class="num">${nf(feat.players_online)}</b></div>
-          <div><span>${L('رسوم الدخول', 'Entry fee')}</span><b class="num">${feat.entry_fee > 0 ? nf(feat.entry_fee) : L('مجاني', 'Free')}</b></div>
-        </div>
-        <div class="evt-time">${L('ينتهي الحدث بعد', 'Event ends in')} <b class="num" data-ends="${feat.event_ends_at}">${cdText(new Date(feat.event_ends_at) - Date.now())}</b></div>
-        <button class="btn evt-play" data-play="${feat.id}">${L('اعمل غرفة', 'Create room')}</button><button class="btn evt-play" data-queue="${feat.id}" style="margin-top:8px">${L('دوّر على خصم', 'Find opponent')}</button>
-      </section>
-
-      <div class="hall-gap" aria-hidden="true"></div>
-      <div class="boxrow">
-        ${d.boxes.map(b => `<button class="box ${b.claimable ? 'ready' : ''}" data-box="${b.key}" ${b.claimable ? '' : 'disabled'}>
+      <div class="boxrow hidden-slot">
+        ${d.boxes.map(b => `<button class="box ev ${b.claimable ? 'ready' : ''}" data-box="${b.key}" ${b.claimable ? '' : 'disabled'}>
+          <span class="ev-chip">${b.key === 'daily' ? 'REWARD' : b.key === 'weekly' ? 'EVENT' : 'SEASON'}</span>
           <span class="box-ic">${boxIco[b.key] || '🎁'}</span>
           <span class="box-l">${I18N.lang === 'en' ? ({ daily: 'Daily box', weekly: 'Weekly box', event: 'Event box' }[b.key] || 'Box') : (boxLabel[b.key] || 'صندوق')}</span>
-          <span class="box-t num" ${b.claimable ? '' : `data-ends="${b.next_at}"`}>${b.claimable ? L('افتح', 'Open') : cdShort(new Date(b.next_at) - Date.now())}</span>
+          <span class="box-t num" ${b.claimable ? '' : `data-ends="${b.next_at}"`}>${b.claimable ? L('افتح', 'Open') : L('ينتهي خلال', 'Ends in') + ' ' + cdShort(new Date(b.next_at) - Date.now())}</span>
         </button>`).join('')}
       </div>
 
-      <h3 class="hall-h">${L('باقي الأماكن', 'Other venues')}</h3>
-      <div class="evt-list">
-        ${others.map(v => {
-    const slug = slugOf(v);
-    return `<div class="evt-mini ${v.unlocked ? '' : 'locked'}">
-          <div class="mini-art" style="--acc:${v.accent_color || '#FF7A45'}"><img class="venue-thumb" src="/img/venues/${slug}.jpg" alt="" onerror="this.remove()"></div>
-          <div class="mini-body">
-            <div class="mini-top"><b>${esc(v.name)}</b><span class="mini-latin" dir="ltr">${HALL_LATIN[slug] || ''}</span></div>
-            <div class="mini-rows">
-              <span class="mini-prize">🪙 ${v.prize > 0 ? nf(v.prize) : '—'}</span>
-              <span>${v.entry_fee > 0 ? L('دخول', 'Entry') + ' ' + nf(v.entry_fee) : L('دخول مجاني', 'Free entry')}</span>
-              <span>👥 ${nf(v.players_online)}</span>
-            </div>
-            <div class="mini-time"><span data-ends="${v.event_ends_at}">${cdText(new Date(v.event_ends_at) - Date.now())}</span></div>
-          </div>
-          ${v.unlocked
-        ? `<button class="mini-cta" data-play="${v.id}">${L('العب', 'Play')}</button>`
-        : `<span class="mini-cta lock">${nf(v.unlock_points)} ${L('نقطة', 'pts')}</span>`}
-        </div>`;
-  }).join('')}
-      </div>
+      <div class="hall-head lob-head"><h3 class="hall-h">${L('الأماكن', 'Venues')}</h3>
+        <span class="small muted">${L('دوس على المكان واختار تلعب مع صاحبك ولا عشوائي', 'Tap a venue, then pick a friend or a random match')}</span></div>
+      ${(() => {
+        const ordered = [...d.venues].sort((a, b) => (Number(a.entry_fee) || 0) - (Number(b.entry_fee) || 0));
+        return `<div class="vrow-head">
+          <span class="vrow-title">${L('اختار المكان', 'Pick a venue')}</span>
+          ${passCardV2(d)}
+        </div>
+        <div class="vlist">
+          ${ordered.map(v => venueRowCard(v, d, false)).join('')}
+        </div>
+        <div class="lob2-boxes">${d.boxes.map(boxTileV2).join('')}${saleTileV2()}</div>`;
+      })()}
 
-      <div class="hall-card">
+
+            <div class="hall-card">
         <div class="row between"><b>${L('معاك كود غرفة؟', 'Have a room code?')}</b><span class="small muted">${L('4 أرقام', '4 digits')}</span></div>
         <div class="row" style="gap:8px;margin-top:10px">
           <input id="room-code" placeholder="0000" inputmode="numeric" maxlength="4" dir="ltr" class="hall-code">
-          <button class="btn dark" id="join-btn">ادخل</button>
+          <button class="btn dark" id="join-btn">${L('ادخل', 'Enter')}</button>
         </div>
       </div>
       <a class="btn block hall-hist" href="#/match/history">${L('سجل الماتشات', 'Match history')}</a>
     </div>
   </div>`;
 
-  const play = async (id) => {
-    const v = d.venues.find(x => x.id === Number(id));
-    const fee = Number(v && v.entry_fee) || 0;
-    const goPlay = async () => {
-      try {
-        const r = await api('/api/matches', { method: 'POST', body: { venue_id: Number(id) } });
-        go('#/match/' + r.match.id);
-      } catch (e) { toast(e.message, 'bad'); }
-    };
-    if (fee > 0) {
-      confirmSheet('رسوم الدخول', `الماتش في ${esc(v.name)} بـ <b>${nf(fee)}</b> كوين. رصيدك ${nf(d.coins)} كوين، وباقي بعد الدخول ${nf(d.coins - fee)}.<br>الجائزة ${v.prize > 0 ? nf(v.prize) + ' كوين' : 'لسه متحددتش'}.`, 'ادفع والعب', goPlay);
-    } else await goPlay();
-  };
   wireToggles(app);
-  app.querySelectorAll('[data-play]').forEach(b => b.onclick = () => play(b.dataset.play));
-  app.querySelectorAll('[data-queue]').forEach(b => b.onclick = async () => {
-    try { const r = await api('/api/matches/queue', { method: 'POST', body: { venue_id: Number(b.dataset.queue) } });
-      toast(r.matched ? 'لقينا خصم! 🎉' : 'في الطابور… أول خصم يدخل هتبدأوا'); go('#/match/' + r.match.id);
-    } catch (e) { toast(e.message, 'bad'); }
-  });
-
   app.querySelectorAll('[data-box]').forEach(b => b.onclick = async () => {
     if (b.disabled) return;
     b.disabled = true;
-    try {
-      const r = await api(`/api/venues/boxes/${b.dataset.box}/claim`, { method: 'POST' });
-      toast(`+${r.coins} كوين في المحفظة 🎉`);
-      venuesPage();
-    } catch (e) { toast(e.message, 'bad'); b.disabled = false; }
+    try { const r = await api(`/api/venues/boxes/${b.dataset.box}/claim`, { method: 'POST' }); toast(`+${r.coins} ${L('كوين', 'coins')} 🎉`); venuesPage(); }
+    catch (e) { toast(e.message, 'bad'); b.disabled = false; }
   });
-
   document.getElementById('join-btn').onclick = async () => {
     const code = document.getElementById('room-code').value.trim();
-    if (code.length !== 4) return toast('اكتب 4 أرقام', 'bad');
-    try {
-      const r = await api('/api/matches/join', { method: 'POST', body: { room_code: code } });
-      go('#/match/' + r.match.id);
-    } catch (e) { toast(e.message, 'bad'); }
+    if (code.length !== 4) return toast(L('اكتب 4 أرقام', 'Enter 4 digits'), 'bad');
+    try { const r = await api('/api/matches/join', { method: 'POST', body: { room_code: code } }); go('#/match/' + r.match.id); }
+    catch (e) { toast(e.message, 'bad'); }
   };
 
   const hallArt = document.querySelector('.hall-art');
   if (hallArt && !REDUCED()) {
-    const onScroll = () => {
-      const y = window.scrollY || 0;
-      hallArt.style.transform = `translate3d(0,${Math.min(y * 0.18, 90)}px,0) scale(1.04)`;
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
+    const onScroll = () => { hallArt.style.transform = `translate3d(0,${Math.min((window.scrollY || 0) * 0.18, 90)}px,0) scale(1.04)`; };
+    window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
   }
   if (S.hallTimer) clearInterval(S.hallTimer);
   S.hallTimer = setInterval(() => {
-    const now = Date.now();
-    let stale = false;
+    const now = Date.now(); let stale = false;
     document.querySelectorAll('[data-ends]').forEach(el => {
       const left = new Date(el.dataset.ends) - now;
-      const short = el.closest('.hud-season') || el.classList.contains('box-t') || el.classList.contains('num');
-      const txt = short ? cdShort(left) : cdText(left);
+      const txt = (el.classList.contains('box-t') || el.closest('.hud-season')) ? cdShort(left) : cdText(left);
       if (el.textContent.trim() !== txt) el.textContent = txt;
       if (left <= 0) stale = true;
     });
     if (stale && !S.hallBusy) { S.hallBusy = true; clearInterval(S.hallTimer); S.hallTimer = null; setTimeout(() => { S.hallBusy = false; venuesPage(); }, 400); }
   }, 1000);
+}
+
+/* ===== شاشة المكان الواحد (زي باريس بالاس) ===== */
+async function venueDetailPage(id) {
+  app.innerHTML = skeleton();
+  const d = await api('/api/venues');
+  const v = d.venues.find(x => x.id === Number(id)) || d.venues[0];
+  const u = S.user || {};
+  const slug = v.slug || VENUE_SLUGS[v.name] || 'cairo';
+  const stake = Number(v.entry_fee) || 0;
+  const win = Number(v.prize) || stake * 2;
+  const canPay = d.coins >= stake;
+  const target = Number(v.target) || 20;
+  const prog = Math.max(0, Math.min(target, Number(v.progress != null ? v.progress : v.wins) || 0));
+  const earned = v.earned || prog >= target;
+  const pct = (prog / target) * 100;
+  const ownedCount = Math.max(0, Math.min(1, Math.floor(prog / target))) + (v.cards_owned || 0);
+
+  app.innerHTML = `<div class="page hall vp-page">
+    <div class="vp-bg" aria-hidden="true"><img src="/img/art/bg-${slug}.png" alt=""></div>
+    <div class="vp-hero"><img src="/img/art/banner-${slug}.jpg" alt="${esc(v.name)}" draggable="false"><span class="venue-logo logo3d"><img src="/img/art/emblem-${slug}.png" alt="لوجو ${esc(v.name)}" onerror="this.parentElement.remove()"></span></div>
+    <div class="hall-in">
+      <div class="hud">
+        <a class="hud-pill" href="#/wallet"><span class="hud-ic">🪙</span><b class="num">${nf(d.coins)}</b><span class="hud-plus">+</span></a>
+        <a class="hud-pill" href="#/points"><span class="hud-ic">⭐</span><b class="num">${nf(d.points)}</b></a>
+        ${langToggleHTML()}
+        <a class="hud-av" href="#/profile">${esc(u.avatar || '🙂')}</a>
+      </div>
+      <a class="venue-back" href="#/venues">‹ ${L('كل الأماكن', 'All venues')}</a>
+
+      <section class="vp">
+        <div class="vp-band1">
+          <div class="vp-want">
+            <span class="vp-want-l1">${L('عايز تكسب', 'YOU WANT WIN')}</span>
+            <b class="vp-want-n num">${nf(target)} ${L('ماتش', 'MATCH')}</b>
+            <span class="vp-want-l2">${L('عشان تاخد الكارت', 'TO WIN CARD')}</span>
+            <div class="vp-want-bar" id="vp-bar"><b class="num" id="vp-count" data-prog="${prog}" data-target="${target}">${nf(prog)}/${nf(target)} ${L('فوز', 'Wins')}</b></div>
+            ${earned ? `<span class="vp-done">${L('خلصت ✓', 'DONE ✓')}</span>` : ''}
+          </div>
+          <div class="vp-reward">
+            <span class="vp-reward-tab">${L('كارت المكافأة', 'REWARD CARD')}</span>
+            <div class="vp-stand">
+              <a class="vp-card v-${slug}" href="#/cards" aria-label="${L('كارت المكان', 'Venue card')}">
+                <img src="/img/art/vcard-${slug}.png" alt="" draggable="false">
+                <span class="vp-card-pl" aria-hidden="true"></span>
+                <b class="num">${venueCardOvr(slug, v)}</b>
+                <span class="vp-card-t">${esc(VENUE_CARD_NAME[slug] || '')}</span>
+                <span class="vp-card-st">${cardStats(v.reward_card || { name: VENUE_CARD_NAME[slug] || slug, power: venueCardOvr(slug, v) }).map((val, i) => `<span><i>${FUT_LABELS[i]}</i><b>${val}</b></span>`).join('')}</span>
+              </a>
+            </div>
+            <span class="vp-reward-tier">${tierLabel(venueTier(slug))} · OVR ${venueCardOvr(slug, v)}</span>
+          </div>
+        </div>
+        <div class="vp-band2">
+          <div class="vp-fee">
+            <h4>${L('رسم الدخول', 'ENTRY FEE')}</h4>
+            <div class="vp-fee-row"><b class="num">${nf(stake)}</b><img src="/img/art/coins.png" alt="" draggable="false"></div>
+            <span class="vp-sub">${nf(stake)} ${L('لللاعب', 'per player')} · 1v1</span>
+          </div>
+          <div class="vp-div"></div>
+          <div class="vp-fee">
+            <h4>${L('مجموع الجوايز', 'PRIZE POOL')}</h4>
+            <div class="vp-fee-row"><b class="num">${nf(win)}</b><img src="/img/art/coins.png" alt="" draggable="false"></div>
+            <span class="vp-sub">${L('ستيكك + ستيك الخصم', 'Your stake + theirs')}</span>
+          </div>
+        </div>
+        ${v.unlocked
+      ? (canPay
+        ? `<button class="vp-play" data-play="${v.id}">${L('العب بـ', 'PLAY FOR')} ${nf(stake)}</button>`
+        : `<button class="vp-play locked" disabled>${L('محتاج', 'NEED')} ${nf(stake)} ${L('كوين', 'coins')}</button>
+           <p class="vp-note">${L('رصيدك', 'Balance')} ${nf(d.coins)} — <a href="#/wallet">${L('اشحن من المحفظة', 'top up')}</a></p>`)
+      : `<button class="vp-play locked" disabled>🔒 ${nf(v.unlock_points)} ${L('نقطة', 'pts')}</button>`}
+        <div class="vp-online">${L('لاعبين أونلاين', 'Players online')}: <b class="num">${nf(v.players_online)}</b> <i class="dot"></i></div>
+      </section>
+      <a class="vp-back" href="#/venues">‹ ${L('رجوع لكل الأماكن', 'Back to all venues')}</a>
+    </div>
+  </div>`;
+
+  wireToggles(app);
+  (() => {
+    const el = document.getElementById('vp-count');
+    if (!el) return;
+    const to = Number(el.dataset.prog) || 0;
+    const tgt = Number(el.dataset.target) || 20;
+    const key = 'ppl.vw.' + ((S.user && S.user.id) || 0) + '.' + v.id;
+    const txt = (n) => `${nf(n)}/${nf(tgt)} ${L('فوز', 'Wins')}`;
+    let raw = null;
+    try { raw = localStorage.getItem(key); localStorage.setItem(key, String(to)); } catch (_) {}
+    if (raw === null) return;
+    const from = Number(raw);
+    if (!Number.isFinite(from) || to <= from) return;
+    const bar = document.getElementById('vp-bar');
+    if (bar) bar.classList.add('vp-pop');
+    const t0 = performance.now(), dur = 950;
+    const tick = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      el.textContent = txt(Math.round(from + (to - from) * e));
+      if (k < 1) requestAnimationFrame(tick);
+      else { el.textContent = txt(to); setTimeout(() => bar && bar.classList.remove('vp-pop'), 900); }
+    };
+    requestAnimationFrame(tick);
+  })();
+  const btn = app.querySelector('[data-play]');
+  if (btn) btn.onclick = () => modeSheet(v, d);
+}
+
+/* ===== اختيار الوضع: صاحبك ولا عشوائي ===== */
+function modeSheet(v, d) {
+  const stake = Number(v.entry_fee) || 0;
+  const win = Number(v.prize) || stake * 2;
+  sheet(`<div class="mode-sheet">
+    <h3>${L('هتلعب مع مين؟', 'Who do you play with?')}</h3>
+    <p class="small muted" style="text-align:center;margin:4px 0 12px">${esc(v.name)} · ${L('ستيك', 'Stake')} <b>${nf(stake)}</b> · ${L('الكسبان ياخد', 'Winner takes')} <b>${nf(win)}</b></p>
+    <button class="mode-opt" id="mode-friend">
+      <span class="mo-ic">👥</span>
+      <span class="mo-tx"><b>${L('العب مع صاحبك', 'Play with a friend')}</b><i>${L('بتعمل كود غرفة وتبعتهوله', 'Create a room code and send it')}</i></span>
+    </button>
+    <button class="mode-opt" id="mode-random">
+      <span class="mo-ic">🎲</span>
+      <span class="mo-tx"><b>${L('العب مع حد عشوائي', 'Play a random opponent')}</b><i>${L('بندورلك على خصم في نفس المكان', 'We find you an opponent here')}</i></span>
+    </button>
+  </div>`);
+  document.getElementById('mode-friend').onclick = async () => {
+    closeSheet();
+    try { const r = await api('/api/matches', { method: 'POST', body: { venue_id: v.id } }); go('#/match/' + r.match.id); }
+    catch (e) { toast(e.message, 'bad'); }
+  };
+  document.getElementById('mode-random').onclick = async () => {
+    closeSheet();
+    try {
+      const r = await api('/api/matchmaking/join', { method: 'POST', body: { venue_id: v.id } });
+      if (r.matched) return go('#/match/' + r.match.id);
+      waitingOverlay(v);
+    } catch (e) { toast(e.message, 'bad'); }
+  };
+}
+
+/* شاشة الانتظار في الطابور الأونلاين */
+function waitingOverlay(v) {
+  const el = document.createElement('div');
+  el.className = 'entry-overlay wait';
+  el.innerHTML = `<div class="entry-hall">${hallScene(SLUG(v.name), v.accent_color)}</div>
+    <div class="wait-box">
+      <div class="wait-spin"></div>
+      <h3>${L('بندور على خصم…', 'Finding an opponent…')}</h3>
+      <p class="small">${esc(v.name)} · ${L('ستيك', 'Stake')} ${nf(v.entry_fee)} · ${L('الكسبان ياخد', 'Winner takes')} ${nf(v.prize)}</p>
+      <div class="wait-t">00:00</div>
+      <button class="btn ghost" id="wait-cancel">${L('إلغاء', 'Cancel')}</button>
+    </div>`;
+  document.body.appendChild(el);
+  const t0 = Date.now(); const tEl = el.querySelector('.wait-t');
+  const tick = setInterval(() => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    tEl.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }, 500);
+  let poll = null;
+  const stop = async (cancel) => {
+    clearInterval(tick); if (poll) clearInterval(poll);
+    if (cancel) { try { await api('/api/matchmaking/cancel', { method: 'POST' }); } catch (e) { } }
+    el.remove();
+  };
+  el.querySelector('#wait-cancel').onclick = () => stop(true);
+  poll = setInterval(async () => {
+    try {
+      const r = await api('/api/matchmaking/status');
+      if (r.matched) { clearInterval(tick); clearInterval(poll); el.remove(); go('#/match/' + r.match_id); }
+      else if (!r.waiting) { stop(false); }
+    } catch (e) { }
+  }, 2000);
+}
+
+function SLUG(name) {
+  return VENUE_SLUGS[name] || 'cairo';
 }
 
 async function matchHistoryPage() {
@@ -2052,43 +3320,45 @@ function entryAnimation(state) {
   sessionStorage.setItem(key, '1');
   const [p1, p2] = state.players;
   const slug = state.venue.slug || 'cairo';
+  const stake = Number(state.venue.entry_fee) || 0;
+  const win = Number(state.venue.prize) || stake * 2;
+  const card = (p, side) => `<div class="ea-side ${side}">
+      <div class="ea-av"><span>${esc((p && p.avatar) || (side === 'me' ? '🙂' : '🎯'))}</span></div>
+      <b class="ea-name">${esc(p ? p.full_name : L('مستني خصم', 'Waiting'))}</b>
+      <span class="ea-rank">${p ? esc(p.rank.label) : ''}</span>
+      <span class="ea-num num" dir="ltr">${p ? nf(p.total) : '—'}</span>
+    </div>`;
   const el = document.createElement('div');
-  el.className = 'entry-overlay';
+  el.className = 'entry-overlay ea';
   el.innerHTML = `<div class="entry-hall">${hallScene(slug, state.venue.accent)}</div>
-    <div class="entry-inner">
-      <div class="entry-banner">
-        <span class="eb-kick">${L('حدث الأسبوع', 'Event of the week')}</span>
-        <b class="eb-name">${esc(state.venue.name)}</b>
-        <span class="eb-prize">🪙 ${state.venue.prize ? nf(state.venue.prize) : L('بدون جائزة', 'No prize')}</span>
+    <div class="ea-in">
+      <div class="ea-venue">
+        <span class="ea-kick">${L('المكان', 'VENUE')}</span>
+        <b>${esc(state.venue.name)}</b>
+        <span class="ea-stake">${L('ستيك', 'Stake')} <b class="num">${nf(stake)}</b> · ${L('الكسبان ياخد', 'Winner takes')} <b class="num">${nf(win)}</b></span>
       </div>
-      <div class="entry-arena">
-        <div class="entry-side">
-          <div class="entry-av">${esc((p1 && p1.avatar) || '🙂')}</div>
-          <b>${esc(p1 ? p1.full_name.split(' ')[0] : '')}</b>
-          <span class="small">${p1 ? esc(p1.rank.label) : ''}</span>
-        </div>
-        <div class="entry-vs">VS</div>
-        <div class="entry-side">
-          <div class="entry-av">${esc((p2 && p2.avatar) || '🎯')}</div>
-          <b>${esc(p2 ? p2.full_name.split(' ')[0] : L('مستني خصم', 'Waiting'))}</b>
-          <span class="small">${p2 ? esc(p2.rank.label) : ''}</span>
-        </div>
+      <div class="ea-arena">
+        ${card(p1, 'me')}
+        <div class="ea-vs"><span>VS</span><i class="ea-shine"></i></div>
+        ${card(p2, 'opp')}
       </div>
-      <div class="entry-count" id="entry-count">3</div>
+      <div class="ea-count" id="ea-count"></div>
     </div>`;
   document.body.appendChild(el);
   const hs = el.querySelector('.hall-svg');
   if (hs) hs.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  const cnt = el.querySelector('#ea-count');
   const kill = () => { if (el.parentNode) el.remove(); };
-  let n = 3;
-  const cnt = el.querySelector('#entry-count');
-  const iv = setInterval(() => {
-    n--;
-    if (n > 0) { cnt.textContent = String(n); cnt.classList.remove('pop'); void cnt.offsetWidth; cnt.classList.add('pop'); }
-    else { clearInterval(iv); cnt.textContent = L('يلا!', 'GO!'); cnt.classList.add('pop'); }
-  }, 700);
-  el.onclick = () => { clearInterval(iv); kill(); };
-  setTimeout(() => { clearInterval(iv); kill(); }, 3200);
+  const timers = [];
+  const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const pop = (txt, cls) => { cnt.textContent = txt; cnt.className = 'ea-count ' + (cls || 'pop'); void cnt.offsetWidth; cnt.classList.add('show'); };
+  at(700, () => pop('3'));
+  at(1050, () => pop('2'));
+  at(1400, () => pop('1'));
+  at(1750, () => pop(L('يلا!', 'GO!'), 'go'));
+  at(2250, () => { el.classList.add('out'); });
+  at(2600, kill);
+  el.onclick = () => { timers.forEach(clearTimeout); kill(); };
 }
 
 function renderMatch(state) {
@@ -2102,20 +3372,15 @@ function renderMatch(state) {
   const left = q ? Math.max(0, secs) : 0;
   const dash = (left / total) * ring;
   const slug = state.venue.slug || 'cairo';
-  app.innerHTML = `<div class="match">
+  app.innerHTML = `<div class="match bp">
     <div class="scene">${venueScene(slug, 'm' + state.id)}</div>
-    <div class="hud">
-      <div class="side">
-        <div class="pod ${state.isMyTurn ? 'turn' : ''}">
-          <span class="av">${esc(me ? me.avatar : '')}</span>
-          <div style="min-width:0">
-            <div class="nm">${esc(me ? me.full_name.split(' ')[0] : '')}</div>
-            <div class="sc" id="my-score">${me ? me.points : 0}</div>
-            <div class="rk">${me ? me.rank.label : ''}</div>
-          </div>
-        </div>
+    <div class="bp-hud">
+      <div class="bp-pod ${state.isMyTurn ? 'turn' : ''}">
+        <span class="bp-av">${esc(me ? me.avatar : '')}</span>
+        <span class="bp-plate"><b>${esc(me ? me.full_name.split(' ')[0] : '')}</b><i class="num" id="my-score">${me ? me.points : 0}</i></span>
+        <span class="bp-coins"><span class="bp-coin-ic">🪙</span><b class="num">${nf(me ? (me.coins || 0) : 0)}</b></span>
       </div>
-      <div class="center">
+      <div class="bp-clock">
         <div class="ring ${left <= 8 ? 'low' : ''}" id="ring-box">
           <svg viewBox="0 0 56 56" aria-hidden="true">
             <circle class="tr" cx="28" cy="28" r="22"/>
@@ -2123,26 +3388,22 @@ function renderMatch(state) {
           </svg>
           <b id="ring-txt">${left}</b>
         </div>
-        <span class="round-lbl">سؤال ${Math.min(state.roundIndex + 1, state.questionCount)} من ${state.questionCount}</span>
-        <span class="prize">🏆 ${state.winPoints || 10} نقطة</span>
+        <span class="round-lbl">${L('سؤال', 'Q')} ${Math.min(state.roundIndex + 1, state.questionCount)}/${state.questionCount}</span>
+        <span class="prize">🏆 ${state.winPoints || 10}</span>
       </div>
-      <div class="side right">
-        <div class="pod ${!state.isMyTurn ? 'turn' : ''}">
-          <span class="av">${esc(opp ? opp.avatar : '')}</span>
-          <div style="min-width:0">
-            <div class="nm">${esc(opp ? opp.full_name.split(' ')[0] : 'بستنى خصم')}</div>
-            <div class="sc" id="opp-score">${opp ? opp.points : 0}</div>
-            <div class="rk">${opp ? opp.rank.label : ''}</div>
-          </div>
-        </div>
+      <div class="bp-pod ${!state.isMyTurn ? 'turn' : ''}">
+        <span class="bp-av">${esc(opp ? opp.avatar : '🎯')}</span>
+        <span class="bp-plate"><b>${esc(opp ? opp.full_name.split(' ')[0] : L('خصمك', 'Opponent'))}</b><i class="num" id="opp-score">${opp ? opp.points : 0}</i></span>
+        <span class="bp-coins"><span class="bp-coin-ic">🪙</span><b class="num">${nf(opp ? (opp.coins || 0) : 0)}</b></span>
       </div>
     </div>
     <div class="bars">
       <i><b style="width:${state.players[0] ? Math.min(100, state.players[0].points * 10) : 0}%"></b></i>
       <i><b style="width:${state.players[1] ? Math.min(100, state.players[1].points * 10) : 0}%"></b></i>
     </div>
-    <div class="match-stage">
+    <div class="bp-stage">
       <div class="stage-bg">${venueScene(state.venue.slug || 'cairo', 'ms' + state.id)}</div>
+      <div class="bp-turnbar ${state.isMyTurn ? 'mine' : ''}">${state.isMyTurn ? L('دورك — جاوب دلوقتي', "It's your turn") : L('دور الخصم…', 'Opponent is playing…')}</div>
       ${q ? `<div class="qcard">${q.difficulty ? `<span class="qdiff">${q.difficulty === 'easy' ? 'سؤال سهل' : q.difficulty === 'medium' ? 'سؤال متوسط' : 'سؤال صعب'}</span>` : ''}${bdi(q.text)}</div>
       <div class="answers">${q.options.map((o, i) => `<button data-ans="${i}" ${(!state.isMyTurn || q.answered) ? 'disabled' : ''}>${bdi(o)}</button>`).join('')}</div>`
       : `<div class="qcard">بنجهّز السؤال...</div>`}
@@ -2153,6 +3414,8 @@ function renderMatch(state) {
       <button id="snd-btn" title="الصوت">${SND.on ? '🔊' : '🔇'}</button>
     </div>
   </div>`;
+  app.querySelectorAll('.scene svg').forEach(sv => sv.setAttribute('preserveAspectRatio', 'xMidYMid slice'));
+  app.querySelectorAll('.stage-bg svg').forEach(sv => sv.setAttribute('preserveAspectRatio', 'xMidYMax slice'));
   const sndBtn = document.getElementById('snd-btn');
   if (sndBtn) sndBtn.onclick = () => { toggleSound(); sndBtn.textContent = SND.on ? '🔊' : '🔇'; };
   // المؤقت
@@ -2198,6 +3461,22 @@ function renderMatch(state) {
   startPolling(state.id);
 }
 
+/* عدّاد الكوينز زي 8 Ball Pool: الأرقام بتطلع لفوق واحدة واحدة */
+function countUp(el, to, ms) {
+  if (!el) return;
+  const target = Number(to) || 0;
+  if (REDUCED() || target <= 0) { el.textContent = nf(target); return; }
+  const dur = ms || Math.min(1400, 500 + target * 2);
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / dur);
+    const eased = 1 - Math.pow(1 - k, 3);
+    el.textContent = nf(Math.round(target * eased));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function cryptoRandomId() {
   if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
   return 'a' + Math.random().toString(36).slice(2) + Date.now();
@@ -2214,25 +3493,74 @@ function renderMatchResult(state) {
   const iWon = state.winnerId === S.user.id;
   const me = state.me;
   const opp = state.players.find(p => p.user_id !== S.user.id);
-  beep(iWon ? 'win' : 'lose');
-  app.innerHTML = `<div class="match">
+  const vp = state.venueProgress || { progress: 0, target: 20, earned: false };
+  const vpReward = (state.rewards || []).find(r => r.card_name);
+  const vpCard = vpReward ? { name: vpReward.card_name, rarity: vpReward.rarity, power: vpReward.power, emoji: vpReward.emoji, category: vpReward.category } : (state.venue.reward_card || null);
+  beep(iWon ? 'win' : 'lose'); if (iWon && window.PPLX) window.PPLX.confetti(180);
+  const tile = (p, isWinner, label) => `<div class="bp-res-tile ${isWinner ? 'win' : 'lose'}">
+      <span class="bp-winner" style="${isWinner ? '' : 'visibility:hidden'}">${L('الفايز', 'Winner')}</span>
+      <span class="t">${esc(p ? p.avatar : '')}</span>
+      <b>${esc(p ? p.full_name : label)}</b><i class="num">${p ? p.points : 0}</i>
+    </div>`;
+  app.innerHTML = `<div class="match bp">
     <div class="scene">${venueScene(state.venue.slug || 'cairo', 'r' + state.id)}</div>
-    <div class="result-card">
-      <span class="trophy">${iWon ? '🏆' : '💪'}</span>
-      <h2 style="margin:8px 0 4px">${iWon ? 'كسبت الماتش!' : 'خيرها في غيرها'}</h2>
-      <p class="muted small">${esc(state.venue.name)}</p>
-      <div class="row" style="justify-content:center;gap:18px;margin:16px 0 4px">
-        <div><span class="lbl">أنا</span><b style="display:block;font-family:var(--font-display);font-size:30px">${me ? me.points : 0}</b></div>
-        <span class="muted">—</span>
-        <div><span class="lbl">الخصم</span><b style="display:block;font-family:var(--font-display);font-size:30px">${opp ? opp.points : 0}</b></div>
+    <div class="bp-res">
+      <h2>${iWon ? L('كسبت الماتش.', 'You won the match.') : L('خسرت الماتش.', 'You lost the match.')}</h2>
+      <div class="bp-res-arena">
+        ${tile(me, iWon, L('أنا', 'Me'))}
+        <span class="bp-res-vs">VS</span>
+        ${tile(opp, !iWon, L('الخصم', 'Opponent'))}
       </div>
-      <p class="small ${iWon ? 'green' : 'muted'}" style="margin-top:8px">${iWon ? `اتضاف لك ${state.winPoints || 10} نقطة، واتحسب فوز في المكان` : 'جرّب تاني، النقاط بتفرق'}</p>
-      <div class="col" style="margin-top:18px">
-        <a class="btn primary block" href="#/venues">ماتش تاني</a>
-        <a class="btn ghost block" href="#/home">خروج</a>
+      <div class="bp-res-score">
+        <div><b class="num">${me ? me.points : 0}</b><span>${L('أنا', 'Me')}</span></div>
+        <span>—</span>
+        <div><b class="num">${opp ? opp.points : 0}</b><span>${L('الخصم', 'Opponent')}</span></div>
+      </div>
+      <span class="bp-res-venue">${esc(state.venue.name)} · ${iWon ? `+${state.winPoints || 10} ${L('نقطة', 'pts')}` : L('جرّب تاني، النقاط بتفرق', 'Try again')}</span>
+      <div class="bp-res-prog ${iWon ? 'up' : 'down'}">
+        ${venueRewardRing({ progress: vp.progress, target: vp.target, earned: vp.earned, reward_card: vpCard }, { size: 46, stroke: 4, showCount: false })}
+        <span class="bp-res-prog-tx">
+          <b>${L('عدّاد المكان', 'Venue counter')}</b>
+          <i class="num" dir="ltr">${nf(vp.progress)} / ${nf(vp.target)}</i>
+          <em>${vp.earned ? L('الكارت معاك ✓', 'Card unlocked ✓') : (iWon ? L('+1 فوز', '+1 win') : L('−1 خسارة', '−1 loss'))}</em>
+        </span>
+      </div>
+      ${iWon && (Number(state.venue.prize) || 0) > 0 ? `<div class="bp-res-coins"><span>🪙 +</span><b id="res-coins">0</b><span>${L('كوين', 'coins')}</span></div>` : ''}
+      <div class="bp-res-acts">
+        <a class="bp-btn orange" href="#/venues">${L('كمّل', 'Continue')}</a>
+        <a class="bp-btn green" href="#/venue/${state.venue.id}">${L('ماتش تاني', 'Rematch')}</a>
       </div>
     </div>
   </div>`;
+  app.querySelectorAll('.scene svg').forEach(sv => sv.setAttribute('preserveAspectRatio', 'xMidYMid slice'));
+  countUp(document.getElementById('res-coins'), Number(state.venue.prize) || 0);
+  if ((state.rewards || []).length) showRewardReceipt(state);
+}
+
+/* شاشة استلام كارت المكافأة بعد ما العدّاد يوصل 20 */
+function showRewardReceipt(state) {
+  const rewards = (state.rewards || []).filter(r => r.card_name);
+  if (!rewards.length) return;
+  S.receiptShown = S.receiptShown || {};
+  if (S.receiptShown[state.id]) return;
+  S.receiptShown[state.id] = true;
+  const main = rewards.find(r => r.kind === 'venue_card') || rewards[0];
+  const vp = state.venueProgress || { progress: 0, target: 20 };
+  const rar = FC_RARITY[main.rarity] ? main.rarity : 'legendary';
+  sheet(`<div class="bp-receipt">
+    <span class="rc-kicker">${L('مكافأة المكان', 'Venue reward')}</span>
+    <h3>${main.kind === 'venue_card' ? L('كارت المكان بقى معاك!', 'Venue card unlocked!') : L('كارت جديد!', 'New card!')}</h3>
+    <div class="rc-card r-${esc(rar)}">${cardTile({ name: main.card_name, power: main.power, rarity: rar, emoji: main.emoji, category: main.kind === 'venue_card' ? 'venue' : main.category, tradeable: false }, { size: 'md', noOpen: true })}</div>
+    <p class="rc-tx">${L(`وصلت ${nf(vp.progress)}/${nf(vp.target)} في ${esc(state.venue.name)} — الكارت اتحط في كروتك مجانًا.`,
+      `${nf(vp.progress)}/${nf(vp.target)} in ${esc(state.venue.name)} — the card is in your collection, free.`)}</p>
+    ${rewards.filter(r => r.kind === 'coins').length ? `<p class="rc-extra">+${rewards.filter(r => r.kind === 'coins').reduce((a, b) => a + (Number(b.coins) || 0), 0)} ${L('كوين', 'coins')}</p>` : ''}
+    <button class="bp-btn" id="rc-ok">${L('تمام، خده', 'Collect')}</button>
+  </div>`);
+  const ok = document.getElementById('rc-ok');
+  if (ok) ok.onclick = async () => {
+    closeSheet();
+    try { await api(`/api/matches/${state.id}/rewards/seen`, { method: 'POST' }); } catch (e) { }
+  };
 }
 
 function renderMatchWaiting(state) {
@@ -2474,12 +3802,12 @@ async function adminMarket() {
 const WEEKDAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 async function adminVenues() {
   const d = await api('/api/admin/venues');
-  return `<p class="small muted" style="margin-bottom:10px">رسوم الدخول والجايزة بتظهر للطالب في شاشة الأماكن. الافتراضي رسوم 0 والجايزة 0 = مفيش فلوس بتتحرك.</p>
+  return `<p class="small muted" style="margin-bottom:10px">ستيك اللاعب والكسبان ياخد بيظهروا للطالب في شاشة الأماكن. الافتراضي 0 و 0 = مفيش فلوس بتتحرك.</p>
     <div class="list">${d.venues.map(v => `<div class="card">
       <div class="row between"><b>${esc(v.name)}</b><span class="small muted">يفتح عند ${v.unlock_points} نقطة</span></div>
       <div class="grid two" style="gap:8px;margin-top:10px">
-        <label class="field"><span>رسوم الدخول (كوين)</span><input data-vfield="entry_fee" data-vid="${v.id}" type="number" min="0" value="${v.entry_fee || 0}"></label>
-        <label class="field"><span>الجائزة (كوين)</span><input data-vfield="prize" data-vid="${v.id}" type="number" min="0" value="${v.prize || 0}"></label>
+        <label class="field"><span>ستيك اللاعب (كوين)</span><input data-vfield="entry_fee" data-vid="${v.id}" type="number" min="0" value="${v.entry_fee || 0}"></label>
+        <label class="field"><span>الكسبان ياخد (كوين)</span><input data-vfield="prize" data-vid="${v.id}" type="number" min="0" value="${v.prize || 0}"></label>
         <label class="field"><span>يفتح عند (نقطة)</span><input data-vfield="unlock_points" data-vid="${v.id}" type="number" min="0" value="${v.unlock_points}"></label>
         <label class="field"><span>نهاية الإيفنت</span><select data-vfield="event_weekday" data-vid="${v.id}">
           ${WEEKDAYS.map((n, i) => `<option value="${i}" ${Number(v.event_weekday) === i ? 'selected' : ''}>${n} 23:59</option>`).join('')}
@@ -2568,7 +3896,7 @@ async function adminReports() {
         <b style="font-size:22px" class="${d.coins.diff === 0 ? 'green' : 'danger'}">${d.coins.diff === 0 ? 'متطابقة ✅' : 'فرق ' + d.coins.diff}</b>
         <p class="small muted">أرصدة: ${d.coins.wallets} · حركات: ${d.coins.transactions}</p></div>
       <div class="card"><div class="small muted">النقاط</div><b style="font-size:22px">${d.points.events}</b>
-        <p class="small muted">مجموع الحركات على ${d.points.students} طالب</p></div>
+        <p class="small muted">${L('مجموع الحركات على','Total activity across')} ${d.points.students} ${L('طالب','students')}</p></div>
     </div>
     <div class="section"><div class="section-head"><h3>الحضور</h3></div>
       <div class="scroll-x"><table class="admin-table"><thead><tr><th>الحصة</th><th>حاضر</th><th>غايب</th></tr></thead>
@@ -2721,6 +4049,7 @@ function bindAdmin(section) {
 async function render() {
   stopMatchTimers();
   closeSheet();
+  document.querySelectorAll('#tm-panel,#tm-scrim').forEach(n => n.remove());
   const { name, args } = parseRoute();
   const publicPages = ['', 'login', 'register', 'privacy'];
   if (!S.user && !publicPages.includes(name)) { location.hash = '#/login'; return; }
@@ -2748,6 +4077,7 @@ async function render() {
     if (name === 'notifications') return notificationsPage();
     if (name === 'privacy') return privacyPage();
     if (name === 'venues') return venuesPage();
+    if (name === 'venue') return venueDetailPage(args[0]);
     if (name === 'match') return matchPage(args[0]);
     if (name === 'admin') {
       if (S.user.role === 'student') { location.hash = '#/home'; return; }
@@ -2761,6 +4091,7 @@ async function render() {
 }
 
 async function boot() {
+  applyLangTheme();
   try {
     const r = await api('/api/me');
     S.user = r.user;
@@ -2771,45 +4102,63 @@ async function boot() {
 }
 boot();
 
-/* ===== Professional UX polish ===== */
-(function(){
-  const bar=document.getElementById('route-progress');
-  const banner=document.getElementById('net-banner');
-  function net(){ if(banner) banner.hidden=navigator.onLine; }
-  addEventListener('online',()=>{net(); toast('الاتصال رجع');});
-  addEventListener('offline',net); net();
-  addEventListener('hashchange',()=>{
-    if(bar){bar.className='on'; setTimeout(()=>{bar.className='done'; setTimeout(()=>bar.className='',250);},450);}
-    const appEl=document.getElementById('app');
-    if(appEl) setTimeout(()=>appEl.focus({preventScroll:true}),60);
-    window.scrollTo({top:0,behavior:'instant'});
-  });
-  document.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && typeof closeSheet==='function') closeSheet();
-    if(e.key==='/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){
-      const s=document.querySelector('input[type="search"],input[placeholder*="ابحث"],input[placeholder*="بحث"]');
-      if(s){e.preventDefault();s.focus();}
-    }
-  });
-  // password visibility + submit loading state, applied to dynamically rendered forms
-  const enhance=()=>{
-    document.querySelectorAll('input[type="password"]:not([data-pw])').forEach(inp=>{
-      inp.dataset.pw='1'; inp.autocomplete=inp.autocomplete||'current-password';
-      const wrap=document.createElement('span'); wrap.className='pw-wrap';
-      inp.parentNode.insertBefore(wrap,inp); wrap.appendChild(inp);
-      const b=document.createElement('button'); b.type='button'; b.className='pw-toggle'; b.textContent='إظهار'; b.setAttribute('aria-label','إظهار كلمة السر');
-      b.onclick=()=>{const show=inp.type==='password'; inp.type=show?'text':'password'; b.textContent=show?'إخفاء':'إظهار'; inp.focus();};
-      wrap.appendChild(b);
-    });
-    document.querySelectorAll('form:not([data-polish])').forEach(f=>{
-      f.dataset.polish='1';
-      f.addEventListener('submit',()=>{
-        const btn=f.querySelector('button[type="submit"],button:not([type])');
-        if(btn && !btn.disabled){btn.disabled=true; btn.setAttribute('aria-busy','true'); setTimeout(()=>{btn.disabled=false;btn.removeAttribute('aria-busy');},4000);}
-      });
-    });
-    document.querySelectorAll('img:not([loading])').forEach(img=>{img.loading='lazy'; img.decoding='async';});
-  };
-  new MutationObserver(()=>enhance()).observe(document.body,{childList:true,subtree:true});
-  enhance();
-})();
+/* ===== قاموس إنجليزي إضافي (لوحة الأدمن وباقي الصفحات) ===== */
+Object.assign(EN, {
+  'لوحة الأدمن': 'Admin panel', 'نظرة عامة': 'Overview', 'الطلاب': 'Students', 'الحصص': 'Sessions',
+  'الأسئلة': 'Questions', 'الأكواد': 'Codes', 'المدفوعات': 'Payments', 'السوق': 'Market',
+  'الأماكن': 'Venues', 'الإعدادات': 'Settings', 'التقارير': 'Reports', 'السجل': 'Audit log',
+  'طالب': 'Students', 'حصة': 'Sessions', 'كوينز متاحة بالأكواد': 'Coins in codes',
+  'كود متاح': 'Available codes', 'كود مستخدم': 'Used codes', 'أمر سوق مفتوح': 'Open market orders',
+  'أعلى 5 طلاب': 'Top 5 students', 'نقطة': 'pts', 'تنبيهات': 'Alerts',
+  'مفيش تنبيهات دلوقتي.': 'No alerts right now.', 'غاب': 'Absent', 'مرات': 'times',
+  'إضافة طالب': 'Add student', 'أضف الطالب': 'Add student', 'الاسم': 'Name', 'الإيميل': 'Email',
+  'كلمة السر': 'Password', 'المجموعة': 'Group', 'النقاط': 'Points', 'الكوينز': 'Coins',
+  'الكروت': 'Cards', 'حالته': 'Status', 'نشط': 'Active', 'موقوف': 'Suspended',
+  'إيقاف': 'Suspend', 'تنشيط': 'Activate', 'حاضر': 'Present', 'غايب': 'Absent',
+  'متحسبش': 'Not counted', 'حضور': 'Attendance', 'الدرجات': 'Grades', 'الحصة': 'Session',
+  'حصة جديدة': 'New session', 'أضف الحصة': 'Add session', 'اعتماد الحصة': 'Approve session',
+  'سؤال جديد': 'New question', 'أضف السؤال': 'Add question', 'سهل': 'Easy', 'متوسط': 'Medium',
+  'صعب': 'Hard', 'اعمل أكواد': 'Generate codes', 'الأكواد الجديدة': 'New codes',
+  'الصلاحية (أيام)': 'Validity (days)', 'العدد': 'Count', 'اعمل': 'Create', 'الكود': 'Code',
+  'الحالة': 'Status', 'مستخدم': 'Used', 'متاح': 'Available', 'منتهي': 'Expired',
+  'ملغي': 'Cancelled', 'اتلغى الكود': 'Code cancelled', 'اتنسخوا': 'Copied',
+  'استخدمه': 'Used', 'انسخ الكل': 'Copy all', 'انسخهم بإيدك': 'Copy them manually',
+  'الكود ده بيظهر مرة واحدة بس': 'This code shows only once',
+  'الكود بيظهر مرة واحدة بس وقت الإنشاء، وبعدها بيتخزن مشفّر.': 'The code shows once at creation, then it is stored hashed.',
+  'أكثر الكروت تداولاً': 'Most traded cards', 'السعر': 'Price', 'النوع': 'Type',
+  'بيع': 'Sell', 'شراء': 'Buy', 'مفيش بيعات لسه.': 'No listings yet.',
+  'مفيش أوامر مفتوحة.': 'No open orders.', 'إلغاء': 'Cancel',
+  'مدة أمر السوق (ساعة)': 'Order duration (hours)',
+  'أقصى أوامر مفتوحة للطالب': 'Max open orders per student',
+  'عمولة السوق %': 'Market fee %', 'نسبة البيع السريع %': 'Quick sell %',
+  'سقف حركة السعر اليومي %': 'Daily price cap %', 'نطاق السعر المسموح %': 'Allowed price range %',
+  'تكلفة التصنيع بالكوينز': 'Crafting cost (coins)',
+  'ستيك اللاعب (كوين)': 'Player stake (coins)', 'الكسبان ياخد (كوين)': 'Winner takes (coins)',
+  'يفتح عند (نقطة)': 'Unlocks at (points)', 'الفوز بالأماكن': 'Venue wins',
+  'حفظ': 'Save', 'اتحفظ': 'Saved', 'حفظ الإعدادات': 'Save settings',
+  'نقاط لوحة الشرف (5 مراكز)': 'Leaderboard points (5 places)',
+  'نقاط الفوز بالماتش': 'Match win points', 'نقاط تسليم الواجب': 'Homework points',
+  'نقاط السؤال السهل': 'Easy question points', 'نقاط السؤال المتوسط': 'Medium question points',
+  'نقاط السؤال الصعب': 'Hard question points', 'ثواني السؤال': 'Question seconds',
+  'خصم الغياب الأول': 'Absence penalty first', 'خصم عدم التسليم': 'Late submission penalty',
+  'مضاعفة الغياب': 'Absence multiplier',
+  'التغيير بيسري على طول من غير إعادة تشغيل.': 'Changes apply immediately, no restart needed.',
+  'كوينز بوكس اليوم': 'Daily box coins', 'كوينز بوكس الأسبوع': 'Weekly box coins',
+  'كوينز بوكس الإيفنت': 'Event box coins', 'نهاية الإيفنت': 'Event end',
+  'طابور تحويلات إنستاباي': 'InstaPay transfer queue', 'مين': 'From', 'القيمة': 'Amount',
+  'القيمة بالكوينز': 'Coins', 'مطابقة الكوينز': 'Match coins',
+  'متطابقة ✅': 'Matched ✅', 'التحويل مش مطابق': 'Transfer does not match',
+  'اعتمد': 'Approve', 'ارفض': 'Reject', 'معتمد': 'Approved', 'مرفوض': 'Rejected',
+  'مفيش تحويلات لسه.': 'No transfers yet.', 'رفض التحويل': 'Reject transfer',
+  'هيتسجل إن التحويل مرفوض والطالب هيوصله إشعار.': 'The transfer will be marked rejected and the student will be notified.',
+  '🎓 شهادات الحاضرين': '🎓 Attendee certificates', '📊 جدول الدرجات': '📊 Grades table',
+  '🔑 كود سري للحصة': '🔑 Session secret code', 'المجموع': 'Total', 'العملية': 'Action',
+  'الوقت': 'Time', 'مجموع الحركات على': 'Total activity across',
+  'الصفحة مش موجودة': 'Page not found', 'واجب': 'Homework', 'الكارت': 'Card',
+  'التفاصيل': 'Details', 'الملاحظة': 'Note', 'ملاحظة (لمين وليه)': 'Note (who and why)',
+  'بلاتينوم': 'Platinum', 'جولد': 'Gold', 'سيلفر': 'Silver', 'برونز': 'Bronze',
+  'السبت': 'Saturday', 'الأحد': 'Sunday', 'الاتنين': 'Monday', 'التلات': 'Tuesday',
+  'الأربع': 'Wednesday', 'الخميس': 'Thursday', 'الجمعة': 'Friday',
+  'بيتكتب على السبورة — الطالب بياخد عليه نقط في الحصة.': 'Written on the board - the student gets points for it in class.',
+  'ستيك اللاعب والكسبان ياخد بيظهروا للطالب في شاشة الأماكن. الافتراضي 0 و 0 = مفيش فلوس بتتحرك.': 'Player stake and winner payout show on the venues screen. Default 0 / 0 means no money moves.'
+});

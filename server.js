@@ -14,15 +14,9 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
-let db = D.open();
+const db = D.open();
 D.migrate(db);
-if (require.main === module && db.prepare('SELECT COUNT(*) c FROM users').get().c === 0) {
-  console.log('الداتابيز فاضية — بجهّز البيانات التجريبية...');
-  db.close();
-  require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'seed.js'), '--force'], { stdio: 'inherit' });
-  db = D.open();
-  D.migrate(db);
-}
+try { require('./lib/market-catalog').applyCatalog(db); } catch (e) { console.error('market-catalog:', e.message); }
 
 /* ================= أدوات عامة ================= */
 function json(res, status, obj) {
@@ -187,7 +181,21 @@ function bumpPrice(defId) {
   return { before, after: next };
 }
 
+/* معاملة واحدة: يا كله يا ولا حاجة */
+function withTx(fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const out = fn();
+    db.exec('COMMIT');
+    return out;
+  } catch (e) {
+    try { db.exec('ROLLBACK'); } catch (_) {}
+    throw e;
+  }
+}
+
 function executeSale(buyOrder, sellOrder, cardInstanceId) {
+  if (buyOrder.user_id === sellOrder.user_id) throw new D.AppError('مش تقدر تشتري عرضك انت', 400, 'self_trade');
   const s = D.getSettings(db);
   const price = sellOrder.price <= buyOrder.price ? sellOrder.price : buyOrder.price;
   const fee = Math.round(price * (s.market_fee_pct || 10) / 100);
@@ -210,12 +218,14 @@ function executeSale(buyOrder, sellOrder, cardInstanceId) {
 function matchOrders(defId) {
   let sales = 0;
   for (let guard = 0; guard < 50; guard++) {
-    const buy = db.prepare("SELECT * FROM market_orders WHERE definition_id = ? AND side = 'buy' AND status = 'open' ORDER BY price DESC, created_at ASC LIMIT 1").get(defId);
     const sell = db.prepare("SELECT * FROM market_orders WHERE definition_id = ? AND side = 'sell' AND status = 'open' ORDER BY price ASC, created_at ASC LIMIT 1").get(defId);
-    if (!buy || !sell || buy.price < sell.price) break;
+    if (!sell) break;
+    // المشتري لازم يكون حساب تاني: ممنوع تشتري عرضك انت
+    const buy = db.prepare("SELECT * FROM market_orders WHERE definition_id = ? AND side = 'buy' AND status = 'open' AND user_id <> ? ORDER BY price DESC, created_at ASC LIMIT 1").get(defId, sell.user_id);
+    if (!buy || buy.price < sell.price) break;
     const inst = db.prepare('SELECT * FROM card_instances WHERE id = ?').get(sell.card_instance_id);
     if (!inst) { db.prepare("UPDATE market_orders SET status = 'cancelled' WHERE id = ?").run(sell.id); continue; }
-    executeSale(buy, sell, inst.id);
+    withTx(() => executeSale(buy, sell, inst.id));
     sales++;
   }
   return sales;
@@ -244,10 +254,30 @@ function createRound(matchId, roundIndex, turnUserId) {
   return q;
 }
 
-function grantVenueRewards(userId, venueId) {
+/* ===== عدّاد المكان: فوز +1، خسارة −1، الهدف 20 = كارت المكان مجانًا ===== */
+const VENUE_TARGET = D.VENUE_CARD_TARGET;
+
+function venueProgress(userId, venueId) {
+  const row = db.prepare('SELECT wins, earned_at FROM venue_wins WHERE venue_id = ? AND user_id = ?').get(venueId, userId);
+  const raw = row ? Number(row.wins) || 0 : 0;
+  const earned = !!(row && row.earned_at) || raw >= VENUE_TARGET;
+  const progress = Math.max(0, Math.min(VENUE_TARGET, raw));
+  return { progress, target: VENUE_TARGET, earned };
+}
+
+function bumpVenueProgress(userId, venueId, delta) {
+  const before = venueProgress(userId, venueId);
+  if (before.earned) return { ...before, delta: 0, changed: false };
+  const next = Math.max(0, Math.min(VENUE_TARGET, before.progress + delta));
+  db.prepare('INSERT INTO venue_wins(venue_id, user_id, wins) VALUES (?,?,?) ON CONFLICT(venue_id, user_id) DO UPDATE SET wins = excluded.wins')
+    .run(venueId, userId, next);
+  return { progress: next, target: VENUE_TARGET, earned: next >= VENUE_TARGET, delta: next - before.progress, changed: next !== before.progress };
+}
+
+function grantVenueRewards(userId, venueId, matchId) {
   const vw = db.prepare('SELECT wins FROM venue_wins WHERE venue_id = ? AND user_id = ?').get(venueId, userId);
   if (!vw) return [];
-  const rewards = db.prepare('SELECT * FROM venue_rewards WHERE venue_id = ? ORDER BY threshold').all(venueId);
+  const rewards = db.prepare('SELECT * FROM venue_rewards WHERE venue_id = ? AND threshold <= ? ORDER BY threshold').all(venueId, VENUE_TARGET);
   const venue = db.prepare('SELECT * FROM venues WHERE id = ?').get(venueId);
   const granted = [];
   for (const r of rewards) {
@@ -255,15 +285,31 @@ function grantVenueRewards(userId, venueId) {
     try {
       db.prepare('INSERT INTO reward_claims(user_id, venue_id, threshold) VALUES (?,?,?)').run(userId, venueId, r.threshold);
     } catch { continue; }
+    let kind = 'coins';
+    let def = null;
     if (r.reward_type === 'coins' || r.reward_type === 'coins_badge') {
+      kind = 'coins';
       if (r.coins) D.walletMove(db, userId, r.coins, 'venue_reward', 'venue', venueId, `مكافأة ${r.threshold} فوز في ${venue.name}`);
     }
     if ((r.reward_type === 'card' || r.reward_type === 'venue_card') && r.card_definition_id) {
+      kind = r.reward_type === 'venue_card' ? 'venue_card' : 'card';
       db.prepare('INSERT INTO card_instances(definition_id, owner_id, source) VALUES (?,?,?)').run(r.card_definition_id, userId, 'venue_reward');
+      def = db.prepare('SELECT id, name, slug, rarity, power, emoji, category FROM card_definitions WHERE id = ?').get(r.card_definition_id);
     }
-    const def = r.card_definition_id ? db.prepare('SELECT name FROM card_definitions WHERE id = ?').get(r.card_definition_id) : null;
-    D.notify(db, userId, 'venue_reward', `فتحت مكافأة ${venue.name} 🏅`, def ? `كارت «${def.name}» بقى معاك` : `${r.label}`, '#cards');
-    granted.push({ threshold: r.threshold, label: def ? def.name : r.label });
+    if (kind === 'venue_card') {
+      db.prepare('UPDATE venue_wins SET earned_at = ? WHERE venue_id = ? AND user_id = ?').run(sqlNow(), venueId, userId);
+      db.prepare('UPDATE venue_wins SET wins = ? WHERE venue_id = ? AND user_id = ?').run(VENUE_TARGET, venueId, userId);
+    }
+    const label = def ? def.name : (r.label || '');
+    db.prepare('INSERT INTO match_rewards(match_id, user_id, venue_id, threshold, kind, card_definition_id, coins, label) VALUES (?,?,?,?,?,?,?,?)')
+      .run(matchId || null, userId, venueId, r.threshold, kind, r.card_definition_id || null, Number(r.coins) || 0, label);
+    D.notify(db, userId, 'venue_reward',
+      kind === 'venue_card' ? `كارت المكان بقى معاك 🏅` : `فتحت مكافأة ${venue.name} 🏅`,
+      def ? `كارت «${def.name}» بقى معاك` : `${label}`, '#/cards');
+    granted.push({
+      threshold: r.threshold, kind, label, coins: Number(r.coins) || 0,
+      card: def ? { name: def.name, rarity: def.rarity, power: def.power, emoji: def.emoji, category: def.category } : null
+    });
   }
   return granted;
 }
@@ -292,13 +338,17 @@ function finishMatch(matchId) {
   const prize = venue ? (Number(venue.prize) || 0) : 0;
   if (winnerId) {
     D.addPoints(db, winnerId, null, 'match.win', s.match_win_points || 10, 'كسبت ماتش', { uniqKey: `match:${matchId}` });
-    db.prepare('INSERT INTO venue_wins(venue_id, user_id, wins) VALUES (?,?,1) ON CONFLICT(venue_id, user_id) DO UPDATE SET wins = wins + 1').run(m.venue_id, winnerId);
     if (prize > 0) D.walletMove(db, winnerId, prize, 'venue_prize', 'match', matchId, `جايزة ${venue.name}`);
-    const granted = grantVenueRewards(winnerId, m.venue_id);
-    const vw = db.prepare('SELECT wins FROM venue_wins WHERE venue_id = ? AND user_id = ?').get(m.venue_id, winnerId);
-    D.notify(db, winnerId, 'match', 'كسبت الماتش 🎉', `+${s.match_win_points} نقطة${prize > 0 ? ` و +${prize} كوين جايزة` : ''}. فوزك في المكان بقى ${vw.wins}`, '#match');
+    const won = bumpVenueProgress(winnerId, m.venue_id, +1);
+    const granted = grantVenueRewards(winnerId, m.venue_id, matchId);
+    const after = venueProgress(winnerId, m.venue_id);
+    D.notify(db, winnerId, 'match', 'كسبت الماتش 🎉',
+      `+${s.match_win_points} نقطة${prize > 0 ? ` و +${prize} كوين جايزة` : ''}. عدّاد ${venue.name} بقى ${after.progress}/${VENUE_TARGET}`, '#match');
     const loserId = winnerId === a.user_id ? b.user_id : a.user_id;
-    D.notify(db, loserId, 'match', 'خيرها في غيرها', 'جرّب تاني، النقاط لسه في صالحك', '#match');
+    const lost = { delta: 0, changed: false };
+    const lostAfter = venueProgress(loserId, m.venue_id);
+    D.notify(db, loserId, 'match', 'خيرها في غيرها',
+      lost.delta < 0 ? `نزل واحد من عدّاد ${venue.name}: ${lostAfter.progress}/${VENUE_TARGET}. اكسب ماتش وترجّعه` : 'جرّب تاني، النقاط لسه في صالحك', '#match');
     rewards.push(...granted);
   }
   return { winnerId, rewards };
@@ -325,11 +375,11 @@ function advanceAfterAnswer(matchId) {
 }
 
 function matchState(matchId, viewerId) {
-  const m = db.prepare('SELECT m.*, v.name AS venue_name, v.table_color, v.felt_color, v.accent_color, v.slug AS venue_slug, v.difficulty FROM matches m JOIN venues v ON v.id = m.venue_id WHERE m.id = ?').get(matchId);
+  const m = db.prepare('SELECT m.*, v.name AS venue_name, v.table_color, v.felt_color, v.accent_color, v.slug AS venue_slug, v.difficulty, v.entry_fee AS venue_fee, v.prize AS venue_prize FROM matches m JOIN venues v ON v.id = m.venue_id WHERE m.id = ?').get(matchId);
   if (!m) return null;
   const parts = db.prepare('SELECT p.*, u.full_name, u.avatar FROM match_participants p JOIN users u ON u.id = p.user_id WHERE p.match_id = ? ORDER BY p.side').all(matchId);
   const allPts = Array.from(D.pointsMap(db).values());
-  const players = parts.map(p => ({ ...p, points: p.points, total: D.pointsOf(db, p.user_id), rank: D.rankFor(db, D.pointsOf(db, p.user_id), allPts) }));
+  const players = parts.map(p => ({ ...p, points: p.points, total: D.pointsOf(db, p.user_id), coins: D.walletRow(db, p.user_id).coins_balance, rank: D.rankFor(db, D.pointsOf(db, p.user_id), allPts) }));
   const round = db.prepare('SELECT r.*, q.text, q.options, q.difficulty AS qdiff, q.points AS qpoints, q.correct_index FROM match_rounds r JOIN questions q ON q.id = r.question_id WHERE r.match_id = ? ORDER BY r.round_index DESC LIMIT 1').get(matchId);
   const me = players.find(p => p.user_id === viewerId);
   const s = D.getSettings(db);
@@ -355,7 +405,13 @@ function matchState(matchId, viewerId) {
   return {
     id: m.id,
     status: m.status,
-    venue: { id: m.venue_id, name: m.venue_name, table: m.table_color, felt: m.felt_color, accent: m.accent_color, slug: m.venue_slug, difficulty: m.difficulty },
+    venue: {
+      id: m.venue_id, name: m.venue_name, table: m.table_color, felt: m.felt_color, accent: m.accent_color,
+      slug: m.venue_slug, difficulty: m.difficulty, entry_fee: Number(m.venue_fee) || 0, prize: Number(m.venue_prize) || 0,
+      reward_card: db.prepare(`SELECT cd.name, cd.rarity, cd.power, cd.emoji, cd.category FROM venue_rewards vr
+          JOIN card_definitions cd ON cd.id = vr.card_definition_id
+          WHERE vr.venue_id = ? AND vr.reward_type = 'venue_card' LIMIT 1`).get(m.venue_id) || null
+    },
     questionCount: m.question_count,
     roundIndex: m.round_index,
     turnUserId: m.turn_user_id,
@@ -366,7 +422,11 @@ function matchState(matchId, viewerId) {
     question,
     winnerId: m.winner_id,
     winPoints: s.match_win_points || 10,
-    mySide: me ? me.side : null
+    mySide: me ? me.side : null,
+    venueProgress: venueProgress(viewerId, m.venue_id),
+    rewards: db.prepare(`SELECT mr.threshold, mr.kind, mr.coins, mr.label, cd.name AS card_name, cd.rarity, cd.power, cd.emoji, cd.category
+        FROM match_rewards mr LEFT JOIN card_definitions cd ON cd.id = mr.card_definition_id
+        WHERE mr.match_id = ? AND mr.user_id = ? AND mr.seen_at IS NULL ORDER BY mr.id`).all(matchId, viewerId)
   };
 }
 
@@ -899,6 +959,11 @@ route('POST', '/api/codes/redeem', async (ctx) => {
 });
 
 /* ---------- الكروت ---------- */
+const VENUE_CARD_SLUG = {
+  'Cairo Star': 'cairo', 'Rome Star': 'rome', 'Dubai Star': 'dubai', 'London Star': 'london', 'Tokyo Star': 'tokyo',
+  'Vegas Star': 'vegas', 'Sydney Star': 'sydney', 'Rio Star': 'rio', 'New York Star': 'newyork', 'Paris Star': 'paris'
+};
+
 function cardView(row) {
   return {
     id: row.id,
@@ -915,13 +980,15 @@ function cardView(row) {
     source: row.source,
     locked: !!row.is_locked,
     acquiredAt: row.acquired_at,
+    tier: row.tier || null,
+    venue: VENUE_CARD_SLUG[row.name] || null,
     marketPrice: row.market_price || null
   };
 }
 
 route('GET', '/api/cards', async (ctx) => {
   const u = requireUser(ctx);
-  const rows = db.prepare(`SELECT ci.*, cd.name, cd.rarity, cd.category, cd.power, cd.description, cd.emoji, cd.color1, cd.color2, cd.is_tradeable,
+  const rows = db.prepare(`SELECT ci.*, cd.name, cd.rarity, cd.category, cd.power, cd.description, cd.emoji, cd.color1, cd.color2, cd.is_tradeable, cd.tier,
      cm.market_price FROM card_instances ci JOIN card_definitions cd ON cd.id = ci.definition_id
      LEFT JOIN card_market cm ON cm.definition_id = cd.id WHERE ci.owner_id = ? ORDER BY cd.power DESC, ci.id DESC`).all(u.id);
   json(ctx.res, 200, { cards: rows.map(cardView) });
@@ -961,10 +1028,12 @@ route('POST', '/api/cards/:id/sell', async (ctx) => {
   const band = priceBand(m, s);
   if (price < band.low || price > band.high) throw new D.AppError(`السعر لازم يكون بين ${band.low} و ${band.high} كوين (${s.price_band_pct}% من سعر السوق)`, 400, 'out_of_band');
   const hours = [24, 48, 72].includes(Number(ctx.body.hours)) ? Number(ctx.body.hours) : 72;
-  db.prepare('UPDATE card_instances SET is_locked = 1 WHERE id = ?').run(inst.id);
-  const orderId = Number(db.prepare('INSERT INTO market_orders(definition_id, side, user_id, price, card_instance_id, status, expires_at) VALUES (?,?,?,?,?,?,?)')
-    .run(inst.definition_id, 'sell', u.id, price, inst.id, 'open', D.addHoursIso(hours)).lastInsertRowid);
-  const sales = matchOrders(inst.definition_id);
+  const orderId = withTx(() => {
+    db.prepare('UPDATE card_instances SET is_locked = 1 WHERE id = ?').run(inst.id);
+    return Number(db.prepare('INSERT INTO market_orders(definition_id, side, user_id, price, card_instance_id, status, expires_at) VALUES (?,?,?,?,?,?,?)')
+      .run(inst.definition_id, 'sell', u.id, price, inst.id, 'open', D.addHoursIso(hours)).lastInsertRowid);
+  });
+  // العرض بيفضل ظاهر في «كروت اللاعبين» لحد ما حد يشتريه بنفسه (مش بيتنفذ تلقائي على طلب شراء قديم)
   const after = db.prepare('SELECT * FROM market_orders WHERE id = ?').get(orderId);
   json(ctx.res, 200, {
     ok: true,
@@ -1045,10 +1114,12 @@ route('GET', '/api/market', async (ctx) => {
   const rarity = ctx.query.get('rarity') || '';
   const sort = ctx.query.get('sort') || 'price_asc';
   const onlyBuys = ctx.query.get('has_buys') === '1';
-  let rows = db.prepare(`SELECT cd.id, cd.name, cd.rarity, cd.category, cd.power, cd.emoji, cd.color1, cd.color2,
+  let rows = db.prepare(`SELECT cd.id, cd.name, cd.rarity, cd.category, cd.power, cd.emoji, cd.color1, cd.color2, cd.image,
       cm.market_price, cm.prev_price, cm.min_price, cm.max_price, cm.last_sale_price,
       (SELECT COUNT(*) FROM market_orders o WHERE o.definition_id = cd.id AND o.side = 'sell' AND o.status = 'open') AS sells,
-      (SELECT COUNT(*) FROM market_orders o WHERE o.definition_id = cd.id AND o.side = 'buy' AND o.status = 'open') AS buys
+      (SELECT COUNT(*) FROM market_orders o WHERE o.definition_id = cd.id AND o.side = 'buy' AND o.status = 'open') AS buys,
+      (SELECT MIN(o.price) FROM market_orders o WHERE o.definition_id = cd.id AND o.side = 'sell' AND o.status = 'open') AS lowest_ask,
+      (SELECT MAX(o.price) FROM market_orders o WHERE o.definition_id = cd.id AND o.side = 'buy' AND o.status = 'open') AS highest_bid
       FROM card_market cm JOIN card_definitions cd ON cd.id = cm.definition_id WHERE cd.is_tradeable = 1`).all();
   if (q) rows = rows.filter(r => r.name.includes(q));
   if (rarity) rows = rows.filter(r => r.rarity === rarity);
@@ -1065,7 +1136,17 @@ route('GET', '/api/market', async (ctx) => {
     if (arr.length < 12) arr.push(h.price);
     histMap.set(h.definition_id, arr);
   }
-  rows = rows.map(r => ({ ...r, spark: (histMap.get(r.id) || []).reverse() }));
+  const decayRows = db.prepare("SELECT definition_id, MAX(created_at) AS last FROM price_history WHERE source = 'decay' GROUP BY definition_id").all();
+  const decayMap = new Map(decayRows.map(d => [d.definition_id, d.last]));
+  rows = rows.map(r => {
+    const last = decayMap.get(r.id);
+    let refreshAt = null;
+    if (last) {
+      const t = new Date(String(last).replace(' ', 'T') + 'Z').getTime() + 24 * 3600 * 1000;
+      refreshAt = new Date(t).toISOString();
+    }
+    return { ...r, spark: (histMap.get(r.id) || []).reverse(), refresh_at: refreshAt };
+  });
   const watch = db.prepare('SELECT definition_id FROM watchlist WHERE user_id = ?').all(u.id).map(r => r.definition_id);
   json(ctx.res, 200, { items: rows, watch, feePct: s.market_fee_pct, bandPct: s.price_band_pct, coins: D.walletRow(db, u.id).coins_balance });
 });
@@ -1094,6 +1175,27 @@ route('GET', '/api/market/:defId', async (ctx) => {
   });
 });
 
+route('GET', '/api/market/:defId/book', async (ctx) => {
+  const u = requireUser(ctx);
+  expireOrders();
+  const id = Number(ctx.params.defId);
+  const def = db.prepare('SELECT * FROM card_definitions WHERE id = ?').get(id);
+  if (!def) throw new D.AppError('الكارت مش موجود', 404);
+  const m = db.prepare('SELECT * FROM card_market WHERE definition_id = ?').get(id);
+  const s = D.getSettings(db);
+  const sells = db.prepare("SELECT price, COUNT(*) qty FROM market_orders WHERE definition_id = ? AND side = 'sell' AND status = 'open' GROUP BY price ORDER BY price DESC").all(id);
+  const buys = db.prepare("SELECT price, COUNT(*) qty FROM market_orders WHERE definition_id = ? AND side = 'buy' AND status = 'open' GROUP BY price ORDER BY price DESC").all(id);
+  const band = priceBand(m, s);
+  const openCount = db.prepare("SELECT COUNT(*) c FROM market_orders WHERE user_id = ? AND status = 'open'").get(u.id).c;
+  const spark = db.prepare('SELECT price FROM price_history WHERE definition_id = ? ORDER BY id DESC LIMIT 14').all(id).map(r => r.price).reverse();
+  json(ctx.res, 200, {
+    definition: def, market: m, sells, buys,
+    band: { ...band, fee: s.market_fee_pct },
+    coins: D.walletRow(db, u.id).coins_balance,
+    openCount, openLimit: s.open_orders_limit || 5, spark
+  });
+});
+
 route('POST', '/api/market/orders', async (ctx) => {
   const u = requireUser(ctx);
   const s = D.getSettings(db);
@@ -1112,10 +1214,12 @@ route('POST', '/api/market/orders', async (ctx) => {
   if (side === 'buy') {
     const w = D.walletRow(db, u.id);
     if (w.coins_balance < price) throw new D.AppError('كوينزك مش كفاية للطلب ده', 400, 'insufficient_coins');
-    D.walletMove(db, u.id, -price, 'buy_order_hold', 'market_order', null, `حجز ${price} كوين لطلب شراء ${def.name}`);
-    db.prepare('UPDATE wallets SET coins_held = coins_held + ? WHERE user_id = ?').run(price, u.id);
-    const orderId = Number(db.prepare("INSERT INTO market_orders(definition_id, side, user_id, price, coins_held, status, expires_at) VALUES (?, 'buy', ?, ?, ?, 'open', ?)")
-      .run(defId, u.id, price, price, D.addHoursIso(s.order_expiry_hours || 72)).lastInsertRowid);
+    const orderId = withTx(() => {
+      D.walletMove(db, u.id, -price, 'buy_order_hold', 'market_order', null, `حجز ${price} كوين لطلب شراء ${def.name}`);
+      db.prepare('UPDATE wallets SET coins_held = coins_held + ? WHERE user_id = ?').run(price, u.id);
+      return Number(db.prepare("INSERT INTO market_orders(definition_id, side, user_id, price, coins_held, status, expires_at) VALUES (?, 'buy', ?, ?, ?, 'open', ?)")
+        .run(defId, u.id, price, price, D.addHoursIso(s.order_expiry_hours || 72)).lastInsertRowid);
+    });
     matchOrders(defId);
     const after = db.prepare('SELECT * FROM market_orders WHERE id = ?').get(orderId);
     return json(ctx.res, 200, { ok: true, order: after, filled: after.status === 'filled', message: after.status === 'filled' ? `تم، اشتريت «${def.name}»` : `تم، طلبك محجوز في السوق بـ ${price} كوين` });
@@ -1125,10 +1229,11 @@ route('POST', '/api/market/orders', async (ctx) => {
   if (!inst || inst.owner_id !== u.id) throw new D.AppError('اختار كارت من كروتك', 400);
   if (inst.is_locked) throw new D.AppError('الكارت معروض للبيع بالفعل', 400);
   if (inst.definition_id !== defId) throw new D.AppError('الكارت مش مطابق', 400);
-  db.prepare('UPDATE card_instances SET is_locked = 1 WHERE id = ?').run(inst.id);
-  const orderId = Number(db.prepare("INSERT INTO market_orders(definition_id, side, user_id, price, card_instance_id, status, expires_at) VALUES (?,?,?,?,?,'open',?)")
-    .run(defId, 'sell', u.id, price, inst.id, D.addHoursIso(s.order_expiry_hours || 72)).lastInsertRowid);
-  matchOrders(defId);
+  const orderId = withTx(() => {
+    db.prepare('UPDATE card_instances SET is_locked = 1 WHERE id = ?').run(inst.id);
+    return Number(db.prepare("INSERT INTO market_orders(definition_id, side, user_id, price, card_instance_id, status, expires_at) VALUES (?,?,?,?,?,'open',?)")
+      .run(defId, 'sell', u.id, price, inst.id, D.addHoursIso(s.order_expiry_hours || 72)).lastInsertRowid);
+  });
   const after = db.prepare('SELECT * FROM market_orders WHERE id = ?').get(orderId);
   json(ctx.res, 200, { ok: true, order: after, filled: after.status === 'filled', message: after.status === 'filled' ? `اتباع على طول! «${def.name}» خرج من كروتك` : `تم، العرض بقى في السوق بـ ${price} كوين` });
 });
@@ -1147,6 +1252,63 @@ route('DELETE', '/api/market/orders/:id', async (ctx) => {
     db.prepare('UPDATE card_instances SET is_locked = 0 WHERE id = ?').run(o.card_instance_id);
   }
   json(ctx.res, 200, { ok: true, message: 'اتلغى الأمر ورجعلك كل حاجة' });
+});
+
+/* ---------- كروت اللاعبين: كارت معيّن معروض بسعر، وشراء مباشر ---------- */
+route('GET', '/api/player-cards', async (ctx) => {
+  const u = requireUser(ctx);
+  expireOrders();
+  const rows = db.prepare(`SELECT o.id AS order_id, o.price, o.expires_at, o.created_at, o.user_id AS seller_id,
+      u2.full_name AS seller_name, u2.avatar AS seller_avatar,
+      ci.id AS instance_id, cd.id AS definition_id, cd.name, cd.rarity, cd.category, cd.power, cd.emoji, cd.color1, cd.color2, cd.image
+    FROM market_orders o
+    JOIN card_instances ci ON ci.id = o.card_instance_id
+    JOIN card_definitions cd ON cd.id = o.definition_id
+    JOIN users u2 ON u2.id = o.user_id
+    WHERE o.side = 'sell' AND o.status = 'open' AND o.card_instance_id IS NOT NULL
+    ORDER BY o.price ASC, o.id ASC LIMIT 60`).all();
+  json(ctx.res, 200, {
+    listings: rows.map(r => ({ ...r, mine: r.seller_id === u.id })),
+    coins: D.walletRow(db, u.id).coins_balance,
+    feePct: D.getSettings(db).market_fee_pct
+  });
+});
+
+/* شراء عرض معيّن: كله جوّه معاملة واحدة، والفحص جوّه القفل */
+route('POST', '/api/player-cards/:id/buy', async (ctx) => {
+  const u = requireUser(ctx);
+  const orderId = Number(ctx.params.id);
+  if (!orderId) throw new D.AppError('العرض مش موجود', 404);
+  expireOrders();
+  const out = withTx(() => {
+    const o = db.prepare("SELECT * FROM market_orders WHERE id = ? AND side = 'sell'").get(orderId);
+    if (!o || !o.card_instance_id) throw new D.AppError('العرض مش موجود', 404, 'gone');
+    if (o.status !== 'open') throw new D.AppError('العرض خلص خلاص، حد سبقك', 409, 'gone');
+    if (o.user_id === u.id) throw new D.AppError('مش تقدر تشتري كارتَك انت', 400, 'self_trade');
+    const inst = db.prepare('SELECT * FROM card_instances WHERE id = ?').get(o.card_instance_id);
+    if (!inst || inst.owner_id !== o.user_id || !inst.is_locked) {
+      db.prepare("UPDATE market_orders SET status = 'cancelled' WHERE id = ?").run(o.id);
+      throw new D.AppError('العرض بقى مش صالح', 409, 'stale');
+    }
+    const s = D.getSettings(db);
+    const price = o.price;
+    const w = D.walletRow(db, u.id);
+    if (w.coins_balance < price) throw new D.AppError(`رصيدك ${w.coins_balance} كوين، والسعر ${price}`, 400, 'insufficient_coins');
+    const fee = Math.round((price * (s.market_fee_pct || 0)) / 100);
+    const net = price - fee;
+    D.walletMove(db, u.id, -price, 'market_buy', 'market_order', o.id, `اشتريت كارت بـ ${price} كوين`);
+    db.prepare("UPDATE market_orders SET status = 'filled' WHERE id = ?").run(o.id);
+    db.prepare('UPDATE card_instances SET owner_id = ?, is_locked = 0 WHERE id = ?').run(u.id, inst.id);
+    D.walletMove(db, o.user_id, net, 'market_sale', 'market_order', o.id, `بعت كارت بـ ${price} كوين`);
+    const pr = bumpPrice(o.definition_id);
+    const saleId = Number(db.prepare('INSERT INTO market_sales(buy_order_id, sell_order_id, card_instance_id, definition_id, buyer_id, seller_id, price, fee, net_to_seller, price_before, price_after) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .run(null, o.id, inst.id, o.definition_id, u.id, o.user_id, price, fee, net, pr.before, pr.after).lastInsertRowid);
+    const def = db.prepare('SELECT name FROM card_definitions WHERE id = ?').get(o.definition_id);
+    D.notify(db, o.user_id, 'market', 'كارتك اتباع', `«${def.name}» اتباع بـ ${price} كوين، وصلك ${net} بعد العمولة`, '#market');
+    D.notify(db, u.id, 'market', 'اشتريت كارت', `«${def.name}» بقى في كروتك`, '#cards');
+    return { saleId, price, fee, net, name: def.name, coins: D.walletRow(db, u.id).coins_balance };
+  });
+  json(ctx.res, 200, { ok: true, ...out, message: `اشتريت «${out.name}» بـ ${out.price} كوين` });
 });
 
 /* ---------- الباقات ---------- */
@@ -1174,21 +1336,71 @@ route('POST', '/api/packages/:id/buy', async (ctx) => {
   json(ctx.res, 200, { ok: true, cards: got, coins: D.walletRow(db, u.id).coins_balance, message: `فتحت ${got.length} كروت 🎉` });
 });
 
+/* ---------- البروفايل: إحصائيات اللاعب ---------- */
+function uniqueId(id) {
+  const n = Number(id) * 2654435761 % 1000000000;
+  const s = String(n).padStart(9, '0');
+  return `${s.slice(0, 3)}-${s.slice(3, 6)}-${s.slice(6, 9)}-${id}`;
+}
+route('GET', '/api/profile', async (ctx) => {
+  const u = requireUser(ctx);
+  const b = userBundle(u);
+  const played = db.prepare('SELECT COUNT(*) c FROM match_participants p JOIN matches m ON m.id = p.match_id WHERE p.user_id = ? AND m.status = ?').get(u.id, 'finished').c;
+  const won = db.prepare('SELECT COUNT(*) c FROM matches WHERE winner_id = ? AND status = ?').get(u.id, 'finished').c;
+  const winPct = played ? Math.round((won / played) * 100) : 0;
+  const recent = db.prepare(`SELECT m.id, m.winner_id FROM matches m JOIN match_participants p ON p.match_id = m.id
+     WHERE p.user_id = ? AND m.status = 'finished' ORDER BY m.id DESC LIMIT 30`).all(u.id);
+  let streak = 0;
+  for (const m of recent) { if (m.winner_id === u.id) streak++; else break; }
+  const answers = db.prepare("SELECT COUNT(*) c FROM point_events WHERE student_id = ? AND (rule_code LIKE 'question%' OR rule_code LIKE 'session.%') AND delta > 0").get(u.id).c;
+  const days = Math.max(1, Math.ceil((Date.now() - new Date(String(u.created_at).replace(' ', 'T') + 'Z').getTime()) / 86400000));
+  const venues = db.prepare('SELECT id, name, slug, accent_color FROM venues WHERE is_active = 1 ORDER BY sort_order').all();
+  const winsByVenue = {};
+  db.prepare('SELECT venue_id, wins, earned_at FROM venue_wins WHERE user_id = ?').all(u.id).forEach(r => { winsByVenue[r.venue_id] = r; });
+  const venueCards = {};
+  db.prepare(`SELECT vr.venue_id, cd.id, cd.name, cd.slug, cd.rarity, cd.power, cd.emoji, cd.category
+      FROM venue_rewards vr JOIN card_definitions cd ON cd.id = vr.card_definition_id
+      WHERE vr.reward_type = 'venue_card'`).all().forEach(r => { venueCards[r.venue_id] = r; });
+  const badges = venues.map(v => {
+    const row = winsByVenue[v.id];
+    const w = row ? Number(row.wins) || 0 : 0;
+    const vp = venueProgress(u.id, v.id);
+    return {
+      ...v, wins: w, tier: vp.progress, unlocked: vp.progress > 0,
+      next: vp.progress < VENUE_TARGET ? VENUE_TARGET : null,
+      progress: vp.progress, target: vp.target, earned: vp.earned, reward_card: venueCards[v.id] || null
+    };
+  });
+  const lvl = Math.floor(b.points / 100) + 1;
+  const intoLvl = b.points % 100;
+  json(ctx.res, 200, {
+    user: b, unique_id: uniqueId(u.id), days, played, won, winPct, streak, answers,
+    level: { value: lvl, into: intoLvl, need: 100 },
+    trophies: { value: won * 10 + b.points, need: (Math.floor((won * 10 + b.points) / 100) + 1) * 100 },
+    badges
+  });
+});
+
 /* ---------- الأماكن ---------- */
 route('GET', '/api/venues', async (ctx) => {
   const u = requireUser(ctx);
   const pts = D.pointsOf(db, u.id);
   const rows = db.prepare('SELECT * FROM venues WHERE is_active = 1 ORDER BY sort_order').all();
   const venues = rows.map(v => {
-    const vw = db.prepare('SELECT wins FROM venue_wins WHERE venue_id = ? AND user_id = ?').get(v.id, u.id);
+    const vw = db.prepare('SELECT wins, earned_at FROM venue_wins WHERE venue_id = ? AND user_id = ?').get(v.id, u.id);
     const wins = vw ? vw.wins : 0;
     const rewards = db.prepare('SELECT * FROM venue_rewards WHERE venue_id = ? ORDER BY threshold').all(v.id);
     const claimed = db.prepare('SELECT threshold FROM reward_claims WHERE venue_id = ? AND user_id = ?').all(v.id, u.id).map(r => r.threshold);
     const nextReward = rewards.find(r => wins < r.threshold) || null;
     const stamp = rewards.every(r => claimed.includes(r.threshold));
     const unlocked = pts >= v.unlock_points;
+    const vp = venueProgress(u.id, v.id);
+    const cardReward = rewards.find(r => r.reward_type === 'venue_card' && r.card_definition_id)
+      || rewards.find(r => r.card_definition_id) || null;
+    const rewardCard = cardReward ? db.prepare('SELECT id, name, slug, rarity, power, emoji, category FROM card_definitions WHERE id = ?').get(cardReward.card_definition_id) : null;
     return {
       ...v, wins, unlocked, rewards, claimed, nextReward, stamp, points: pts,
+      progress: vp.progress, target: vp.target, earned: vp.earned, reward_card: rewardCard,
       event_ends_at: eventEnd(v.event_weekday),
       players_online: playersOnline(v.unlock_points)
     };
@@ -1230,6 +1442,53 @@ route('POST', '/api/venues/boxes/:key/claim', async (ctx) => {
   json(ctx.res, 200, { ok: true, coins, balance: D.walletRow(db, u.id).coins_balance });
 });
 
+/* ---------- الطابور الأونلاين ---------- */
+route('POST', '/api/matchmaking/join', async (ctx) => {
+  const u = requireUser(ctx);
+  const v = db.prepare('SELECT * FROM venues WHERE id = ?').get(Number(ctx.body.venue_id));
+  if (!v) throw new D.AppError('اختار مكان الأول', 400);
+  const pts = D.pointsOf(db, u.id);
+  if (!venueUnlocked(pts, v)) throw new D.AppError(`المكان ده بيفتح لما توصل ${v.unlock_points} نقطة`, 403, 'locked_venue');
+  const fee = Number(v.entry_fee) || 0;
+  if (fee > 0 && D.walletRow(db, u.id).coins_balance < fee) throw new D.AppError(`محتاج ${fee} كوين عشان تدخل`, 400, 'insufficient_coins');
+  const rival = db.prepare('SELECT * FROM match_queue WHERE venue_id = ? AND user_id != ? ORDER BY created_at LIMIT 1').get(v.id, u.id);
+  if (rival) {
+    db.prepare('DELETE FROM match_queue WHERE user_id IN (?,?)').run(rival.user_id, u.id);
+    const room = String(crypto.randomInt(1000, 9999));
+    const qCount = Math.max(3, Math.min(10, Number(ctx.body.question_count) || D.getSettings(db).match_default_questions || 5));
+    const id = Number(db.prepare("INSERT INTO matches(mode, venue_id, status, question_count, turn_user_id, seed, room_code) VALUES ('online',?, 'waiting', ?, ?, ?, ?)")
+      .run(v.id, qCount, rival.user_id, crypto.randomInt(1, 1e9), room).lastInsertRowid);
+    db.prepare('INSERT INTO match_participants(match_id, user_id, side, entry_paid) VALUES (?,?,1,?)').run(id, rival.user_id, fee);
+    db.prepare('INSERT INTO match_participants(match_id, user_id, side, entry_paid) VALUES (?,?,2,?)').run(id, u.id, fee);
+    if (fee > 0) {
+      D.walletMove(db, rival.user_id, -fee, 'venue_entry', 'venue', v.id, `ستيك ${v.name}`);
+      D.walletMove(db, u.id, -fee, 'venue_entry', 'venue', v.id, `ستيك ${v.name}`);
+    }
+    const first = crypto.randomInt(0, 2) ? rival.user_id : u.id;
+    db.prepare("UPDATE matches SET status = 'active', started_at = ?, turn_user_id = ? WHERE id = ?").run(sqlNow(), first, id);
+    createRound(id, 0, first);
+    return json(ctx.res, 200, { ok: true, matched: true, match: matchState(id, u.id) });
+  }
+  db.prepare('INSERT INTO match_queue(user_id, venue_id, created_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET venue_id = excluded.venue_id, created_at = excluded.created_at')
+    .run(u.id, v.id, sqlNow());
+  json(ctx.res, 200, { ok: true, matched: false, waiting: true, venue: { id: v.id, name: v.name, entry_fee: fee, prize: v.prize } });
+});
+
+route('GET', '/api/matchmaking/status', async (ctx) => {
+  const u = requireUser(ctx);
+  const q = db.prepare('SELECT * FROM match_queue WHERE user_id = ?').get(u.id);
+  const m = db.prepare(`SELECT m.id FROM matches m JOIN match_participants p ON p.match_id = m.id
+     WHERE p.user_id = ? AND m.status = 'active' AND m.mode = 'online' AND m.id > COALESCE(?, 0) ORDER BY m.id DESC LIMIT 1`).get(u.id, Number(ctx.query.since) || 0);
+  if (m) { db.prepare('DELETE FROM match_queue WHERE user_id = ?').run(u.id); return json(ctx.res, 200, { matched: true, match_id: m.id }); }
+  json(ctx.res, 200, { matched: false, waiting: !!q, since: q ? q.created_at : null, online: playersOnline(0) });
+});
+
+route('POST', '/api/matchmaking/cancel', async (ctx) => {
+  const u = requireUser(ctx);
+  db.prepare('DELETE FROM match_queue WHERE user_id = ?').run(u.id);
+  json(ctx.res, 200, { ok: true });
+});
+
 /* ---------- الماتشات ---------- */
 route('GET', '/api/matches/current', async (ctx) => {
   const u = requireUser(ctx);
@@ -1257,7 +1516,7 @@ route('POST', '/api/matches', async (ctx) => {
   const pts = D.pointsOf(db, u.id);
   if (!venueUnlocked(pts, v)) throw new D.AppError(`المكان ده بيفتح لما توصل ${v.unlock_points} نقطة`, 403, 'locked_venue');
   const fee = Number(v.entry_fee) || 0;
-  if (fee > 0 && D.walletRow(db, u.id).coins_balance < fee) throw new D.AppError(`رسوم الدخول ${fee} كوين ورصيدك مش كفاية`, 400, 'insufficient_coins');
+  if (fee > 0 && D.walletRow(db, u.id).coins_balance < fee) throw new D.AppError(`ستيك اللاعب ${fee} كوين ورصيدك مش كفاية`, 400, 'insufficient_coins');
   // ماتش قديم مستني بيتلغي — نرجّع رسوم الدخول اللي اتدفعت فيه
   const stale = db.prepare("SELECT id FROM matches WHERE status = 'waiting' AND turn_user_id = ?").all(u.id);
   for (const sm of stale) refundEntry(sm.id);
@@ -1271,39 +1530,8 @@ route('POST', '/api/matches', async (ctx) => {
   const id = Number(db.prepare("INSERT INTO matches(mode, venue_id, status, question_count, turn_user_id, seed, room_code) VALUES ('friend',?, 'waiting', ?, ?, ?, ?)")
     .run(v.id, qCount, u.id, crypto.randomInt(1, 1e9), room).lastInsertRowid);
   db.prepare('INSERT INTO match_participants(match_id, user_id, side, entry_paid) VALUES (?,?,1,?)').run(id, u.id, fee);
-  if (fee > 0) D.walletMove(db, u.id, -fee, 'venue_entry', 'venue', v.id, `رسوم دخول ${v.name}`);
+  if (fee > 0) D.walletMove(db, u.id, -fee, 'venue_entry', 'venue', v.id, `ستيك ${v.name}`);
   json(ctx.res, 200, { ok: true, match: matchState(id, u.id) });
-});
-
-route('POST', '/api/matches/queue', async (ctx) => {
-  const u = requireUser(ctx);
-  const v = db.prepare('SELECT * FROM venues WHERE id = ?').get(ctx.body.venue_id);
-  if (!v) throw new D.AppError('اختار مكان الأول', 400);
-  const pts = D.pointsOf(db, u.id);
-  if (!venueUnlocked(pts, v)) throw new D.AppError(`المكان ده بيفتح لما توصل ${v.unlock_points} نقطة`, 403, 'locked_venue');
-  const fee = Number(v.entry_fee) || 0;
-  if (fee > 0 && D.walletRow(db, u.id).coins_balance < fee) throw new D.AppError(`رسوم الدخول ${fee} كوين ورصيدك مش كفاية`, 400, 'insufficient_coins');
-  const waiting = db.prepare(`SELECT m.* FROM matches m WHERE m.venue_id = ? AND m.status = 'waiting'
-    AND NOT EXISTS (SELECT 1 FROM match_participants p WHERE p.match_id = m.id AND p.user_id = ?)
-    AND (SELECT COUNT(*) FROM match_participants p WHERE p.match_id = m.id) = 1 ORDER BY m.id LIMIT 1`).get(v.id, u.id);
-  if (waiting) {
-    db.prepare('INSERT INTO match_participants(match_id, user_id, side, entry_paid) VALUES (?,?,2,?)').run(waiting.id, u.id, fee);
-    if (fee > 0) D.walletMove(db, u.id, -fee, 'venue_entry', 'venue', v.id, `رسوم دخول ${v.name}`);
-    const parts = db.prepare('SELECT user_id FROM match_participants WHERE match_id = ? ORDER BY side').all(waiting.id);
-    const first = parts[crypto.randomInt(0, parts.length)].user_id;
-    db.prepare("UPDATE matches SET status = 'active', started_at = ?, turn_user_id = ? WHERE id = ?").run(sqlNow(), first, waiting.id);
-    createRound(waiting.id, 0, first);
-    return json(ctx.res, 200, { ok: true, matched: true, match: matchState(waiting.id, u.id) });
-  }
-  const stale = db.prepare("SELECT id FROM matches WHERE status = 'waiting' AND turn_user_id = ?").all(u.id);
-  for (const sm of stale) refundEntry(sm.id);
-  db.prepare("UPDATE matches SET status = 'cancelled' WHERE status = 'waiting' AND turn_user_id = ?").run(u.id);
-  const qCount = Math.max(3, Math.min(10, D.getSettings(db).match_default_questions || 5));
-  const id = Number(db.prepare("INSERT INTO matches(mode, venue_id, status, question_count, turn_user_id, seed, room_code) VALUES ('queue',?, 'waiting', ?, ?, ?, ?)")
-    .run(v.id, qCount, u.id, crypto.randomInt(1, 1e9), String(crypto.randomInt(1000, 9999))).lastInsertRowid);
-  db.prepare('INSERT INTO match_participants(match_id, user_id, side, entry_paid) VALUES (?,?,1,?)').run(id, u.id, fee);
-  if (fee > 0) D.walletMove(db, u.id, -fee, 'venue_entry', 'venue', v.id, `رسوم دخول ${v.name}`);
-  json(ctx.res, 200, { ok: true, matched: false, match: matchState(id, u.id) });
 });
 
 route('POST', '/api/matches/join', async (ctx) => {
@@ -1316,9 +1544,9 @@ route('POST', '/api/matches/join', async (ctx) => {
   const pts = D.pointsOf(db, u.id);
   if (!venueUnlocked(pts, v)) throw new D.AppError(`المكان ده بيفتح لما توصل ${v.unlock_points} نقطة`, 403);
   const fee = Number(v.entry_fee) || 0;
-  if (fee > 0 && D.walletRow(db, u.id).coins_balance < fee) throw new D.AppError(`رسوم الدخول ${fee} كوين ورصيدك مش كفاية`, 400, 'insufficient_coins');
+  if (fee > 0 && D.walletRow(db, u.id).coins_balance < fee) throw new D.AppError(`ستيك اللاعب ${fee} كوين ورصيدك مش كفاية`, 400, 'insufficient_coins');
   db.prepare('INSERT INTO match_participants(match_id, user_id, side, entry_paid) VALUES (?,?,2,?)').run(m.id, u.id, fee);
-  if (fee > 0) D.walletMove(db, u.id, -fee, 'venue_entry', 'venue', v.id, `رسوم دخول ${v.name}`);
+  if (fee > 0) D.walletMove(db, u.id, -fee, 'venue_entry', 'venue', v.id, `ستيك ${v.name}`);
   const parts = db.prepare('SELECT user_id FROM match_participants WHERE match_id = ? ORDER BY side').all(m.id);
   const first = parts[crypto.randomInt(0, parts.length)].user_id;
   db.prepare("UPDATE matches SET status = 'active', started_at = ?, turn_user_id = ? WHERE id = ?").run(sqlNow(), first, m.id);
@@ -1333,6 +1561,16 @@ route('GET', '/api/matches/:id', async (ctx) => {
   if (!db.prepare('SELECT id FROM match_participants WHERE match_id = ? AND user_id = ?').get(m.id, u.id)) throw new D.AppError('الماتش ده مش بتاعك', 403);
   applyTimeout(m.id);
   json(ctx.res, 200, { match: matchState(m.id, u.id) });
+});
+
+/* شاشة استلام كارت المكافأة: بتتقفل بعد ما اللاعب يشوفها */
+route('POST', '/api/matches/:id/rewards/seen', async (ctx) => {
+  const u = requireUser(ctx);
+  const m = db.prepare('SELECT * FROM matches WHERE id = ?').get(ctx.params.id);
+  if (!m) throw new D.AppError('الماتش مش موجود', 404);
+  if (!db.prepare('SELECT id FROM match_participants WHERE match_id = ? AND user_id = ?').get(m.id, u.id)) throw new D.AppError('الماتش ده مش بتاعك', 403);
+  db.prepare("UPDATE match_rewards SET seen_at = ? WHERE match_id = ? AND user_id = ? AND seen_at IS NULL").run(sqlNow(), m.id, u.id);
+  json(ctx.res, 200, { ok: true });
 });
 
 function applyTimeout(matchId) {
@@ -1781,12 +2019,14 @@ route('PUT', '/api/admin/venues/:id', async (ctx) => {
   const admin = requireAdmin(ctx);
   const v = db.prepare('SELECT * FROM venues WHERE id = ?').get(ctx.params.id);
   if (!v) throw new D.AppError('المكان مش موجود', 404);
-  const fields = ['name', 'description', 'table_color', 'felt_color', 'accent_color', 'unlock_points', 'difficulty', 'entry_fee', 'prize', 'event_weekday'];
+  const fields = ['name', 'description', 'table_color', 'felt_color', 'accent_color', 'unlock_points', 'difficulty', 'entry_fee', 'prize', 'event_weekday', 'venue_type'];
   const next = { ...v };
   for (const f of fields) if (ctx.body[f] !== undefined) next[f] = ctx.body[f];
-  db.prepare('UPDATE venues SET name = ?, description = ?, table_color = ?, felt_color = ?, accent_color = ?, unlock_points = ?, difficulty = ?, entry_fee = ?, prize = ?, event_weekday = ? WHERE id = ?')
+  const fee = Math.max(0, Number(next.entry_fee) || 0);
+  const prize = ctx.body.prize !== undefined ? Math.max(0, Number(next.prize) || 0) : fee * 2;
+  db.prepare('UPDATE venues SET name = ?, description = ?, table_color = ?, felt_color = ?, accent_color = ?, unlock_points = ?, difficulty = ?, entry_fee = ?, prize = ?, event_weekday = ?, venue_type = ? WHERE id = ?')
     .run(next.name, next.description, next.table_color, next.felt_color, next.accent_color, Number(next.unlock_points) || 0, next.difficulty,
-      Math.max(0, Number(next.entry_fee) || 0), Math.max(0, Number(next.prize) || 0), Math.min(6, Math.max(0, Number(next.event_weekday) || 0)), v.id);
+      fee, prize, Math.min(6, Math.max(0, Number(next.event_weekday) || 0)), next.venue_type === 'online' ? 'online' : 'friend', v.id);
   D.audit(db, admin.id, 'venue.update', 'venue', v.id, v, next);
   json(ctx.res, 200, { ok: true });
 });
@@ -1803,7 +2043,7 @@ route('PUT', '/api/admin/venue-rewards/:id', async (ctx) => {
 });
 
 /* ================= الملفات الثابتة ================= */
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.gif': 'image/gif', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 function serveStatic(req, res, urlPath) {
   let rel = decodeURIComponent(urlPath.split('?')[0]);
   if (rel === '/' || rel === '') rel = '/index.html';
@@ -1813,12 +2053,12 @@ function serveStatic(req, res, urlPath) {
     if (err) {
       fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (e2, html) => {
         if (e2) { res.writeHead(404); return res.end('not found'); }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'SAMEORIGIN' });
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(html);
       });
       return;
     }
-    const ext = path.extname(filePath); const cache = ['.jpg','.jpeg','.webp','.woff2','.png','.svg'].includes(ext) ? 'public, max-age=604800, immutable' : 'no-cache'; res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'SAMEORIGIN' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   });
 }
@@ -1826,7 +2066,6 @@ function serveStatic(req, res, urlPath) {
 /* ================= التشغيل ================= */
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname === '/healthz') return json(res, 200, { ok: true, service: 'python-premier-league' });
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
   try {
     const user = currentUser(req);
@@ -1857,6 +2096,13 @@ function lanAddresses() {
 }
 
 if (require.main === module) {
+  const empty = db.prepare('SELECT COUNT(*) c FROM users').get().c === 0;
+  if (empty) {
+    console.log('الداتابيز فاضية — بجهّز البيانات التجريبية...');
+    require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'seed.js'), '--force'], { stdio: 'inherit' });
+    /* السيد بيحترم الكتالوج، وبنعيد تطبيقه برضه عشان الأسعار والعروض مضمونة بعد أي سيد */
+    try { require('./lib/market-catalog').applyCatalog(db); } catch (e) { console.error('market-catalog:', e.message); }
+  }
   server.listen(PORT, HOST, () => {
     console.log('\n  ⚽ دوري البايثون شغّال');
     console.log(`  على الجهاز ده:   http://localhost:${PORT}`);

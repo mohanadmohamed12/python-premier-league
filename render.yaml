@@ -3,7 +3,7 @@ services:
     name: python-premier-league
     runtime: docker
     plan: free
-    healthCheckPath: /healthz
+    healthCheckPath: /
     envVars:
       - key: NODE_ENV
         value: production

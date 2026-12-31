@@ -1,0 +1,53 @@
+/* v21 extras: confetti, dock, map, daily, live rank, spinning player card */
+#px-confetti{position:fixed;inset:0;pointer-events:none;z-index:9998}
+.px-dock{position:fixed;inset-inline-start:10px;bottom:92px;z-index:900;display:flex;flex-direction:column;gap:8px}
+.px-dock button{position:relative;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.25);
+ background:linear-gradient(180deg,rgba(58,44,84,.95),rgba(24,16,40,.95));color:#fff;font-size:20px;cursor:pointer;
+ box-shadow:0 10px 24px rgba(0,0,0,.4);transition:transform .15s}
+.px-dock button:hover{transform:translateY(-2px) scale(1.06)}
+.px-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:19px;height:19px;border-radius:99px;background:#E4486E;
+ color:#fff;font-size:11px;font-weight:800;display:none;align-items:center;justify-content:center;padding:0 5px}
+.px-badge.on{display:flex;animation:pxPulse 1s infinite}
+@keyframes pxPulse{50%{transform:scale(1.18)}}
+.px-panel{position:fixed;inset:0;z-index:950;background:rgba(8,5,16,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.px-card{width:min(680px,100%);max-height:88vh;overflow:auto;border-radius:24px;padding:20px;color:#F6EFFF;
+ background:linear-gradient(160deg,#2B1E47,#150E28);border:1px solid rgba(242,203,112,.45);box-shadow:0 30px 70px rgba(0,0,0,.55)}
+.px-card h3{margin:0 0 6px;font-size:24px}.px-x{float:inline-end;background:none;border:0;color:#fff;font-size:22px;cursor:pointer}
+.px-map{position:relative;height:340px;border-radius:20px;overflow:hidden;margin:14px 0;
+ background:radial-gradient(90% 90% at 50% 20%,#274B73,#10233F 70%);border:1px solid rgba(255,255,255,.18)}
+.px-map:before{content:"🌍";position:absolute;inset:0;display:grid;place-items:center;font-size:250px;opacity:.16}
+.px-pin{position:absolute;transform:translate(-50%,-100%);background:none;border:0;cursor:pointer;font-size:26px;
+ filter:drop-shadow(0 6px 8px rgba(0,0,0,.5));animation:pxBob 2.2s ease-in-out infinite}
+.px-pin small{display:block;font-size:10px;font-weight:800;color:#FFE7AE;text-shadow:0 1px 4px #000;white-space:nowrap}
+.px-pin.locked{filter:grayscale(1);opacity:.55}
+@keyframes pxBob{50%{transform:translate(-50%,-112%)}}
+.px-venue{display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.07);border-radius:16px;padding:12px}
+.px-venue img{width:64px;height:64px;object-fit:contain}
+.px-btn{display:inline-block;margin-top:10px;background:linear-gradient(180deg,#FFE1A6,#E2B45C);color:#3B2606;font-weight:800;
+ border:0;border-radius:99px;padding:10px 20px;cursor:pointer;text-decoration:none}
+.px-daily{margin:14px 0;border-radius:20px;padding:16px;color:#FFF6DE;
+ background:linear-gradient(135deg,#5C2E9E,#B4232A);border:1px solid rgba(255,231,174,.5);box-shadow:0 16px 34px rgba(0,0,0,.35)}
+.px-daily code{display:block;direction:ltr;text-align:left;background:rgba(0,0,0,.35);border-radius:12px;padding:10px 12px;margin:10px 0;white-space:pre-wrap}
+.px-opts{display:flex;gap:8px;flex-wrap:wrap}.px-opts button{flex:1;min-width:90px;padding:11px;border-radius:14px;border:1px solid rgba(255,255,255,.35);
+ background:rgba(255,255,255,.1);color:#fff;font-weight:800;cursor:pointer}
+.px-opts button.right{background:#1E7A5E}.px-opts button.wrong{background:#8E2740}
+.px-live{margin:10px auto;width:min(680px,94%);border-radius:18px;padding:12px 14px;color:#FFF6DE;
+ background:linear-gradient(135deg,rgba(43,30,71,.96),rgba(18,11,34,.96));border:1px solid rgba(242,203,112,.55);position:relative;z-index:5}
+.px-live .px-row{display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:800}
+.px-live .px-bar{height:10px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden;display:flex;margin:9px 0}
+.px-live .px-bar i{display:block;height:100%;background:linear-gradient(90deg,#7BE3C0,#2FA36B);transition:width .5s}
+.px-live .px-bar b{display:block;height:100%;background:linear-gradient(90deg,#FF8FA8,#E4486E);transition:width .5s}
+.px-live table{width:100%;border-collapse:collapse;font-size:13px}.px-live td{padding:3px 4px}
+.px-live tr.me td{color:#FFE7AE;font-weight:800}
+.px-toast{position:fixed;top:14px;inset-inline:0;margin:auto;width:fit-content;max-width:92vw;z-index:9999;
+ background:linear-gradient(180deg,#FFE1A6,#E2B45C);color:#3B2606;font-weight:800;border-radius:99px;padding:11px 20px;
+ box-shadow:0 16px 36px rgba(0,0,0,.4);animation:pxIn .35s both}
+@keyframes pxIn{from{opacity:0;transform:translateY(-16px)}}
+/* كارت اللاعب بيلف 3D */
+.me-card .fut .fut-3d,.p8-cardrow .fut .fut-3d{animation:pxSpin 7s linear infinite}
+.me-card:hover .fut .fut-3d,.p8-cardrow:hover .fut .fut-3d{animation-play-state:paused}
+@keyframes pxSpin{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
+html[data-theme="light"] .px-card{background:linear-gradient(160deg,#FFFBF2,#F1E4C8);color:#2A2138}
+html[data-theme="light"] .px-x{color:#2A2138}
+html[data-theme="light"] .px-dock button{background:linear-gradient(180deg,#FFFBF2,#EFE2C9);border-color:#D8C49A}
+@media (prefers-reduced-motion:reduce){.px-pin,.me-card .fut .fut-3d,.p8-cardrow .fut .fut-3d,.px-badge.on{animation:none!important}}

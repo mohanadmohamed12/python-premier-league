@@ -1,13 +1,11 @@
-FROM node:22-slim
-ENV NODE_ENV=production
+FROM node:22-alpine
 WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=3000
 COPY package.json ./
-COPY server.js seed.js ./
-COPY lib ./lib
-COPY public ./public
-RUN mkdir -p /app/data && chown -R 1000:1000 /app
-USER 1000
-ENV PORT=7860
-ENV HOST=0.0.0.0
-EXPOSE 7860
+RUN npm install --omit=dev || true
+COPY . .
+# مفيش seed وقت البناء: server.js بيعمل seed أول تشغيل لما الداتابيز تبقى فاضية
+# (كده ADMIN_PASSWORD بيتقرا وقت التشغيل مش وقت البناء)
+EXPOSE 3000
 CMD ["node", "server.js"]

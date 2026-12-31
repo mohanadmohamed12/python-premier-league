@@ -40,12 +40,19 @@ function cairoNowParts() {
 /* ---------- مسح ---------- */
 const TABLES = ['code_attempts', 'watchlist', 'audit_log', 'notifications', 'match_rounds', 'match_participants', 'matches',
   'reward_box_claims', 'reward_claims', 'venue_rewards', 'venue_wins', 'venues', 'packages', 'coin_codes', 'wallet_transactions', 'wallets',
-  'market_sales', 'market_orders', 'price_history', 'card_market', 'card_instances', 'card_definitions', 'rank_tiers',
+  'market_sales', 'market_orders', 'price_history', 'card_instances', 'rank_tiers',
   'settings', 'point_events', 'questions', 'submissions', 'assignments', 'attendance', 'class_sessions', 'auth_sessions',
   'users', 'groups'];
 for (const t of TABLES) { try { db.exec(`DELETE FROM ${t}`); } catch (e) { /* ignore */ } }
 db.exec("DELETE FROM sqlite_sequence WHERE name IN (" + TABLES.map(t => `'${t}'`).join(',') + ")");
 D.migrate(db);
+
+/* ---------- كتالوج الماركت ---------- */
+/* كروت الماركت وأسعارها ملك الكتالوج (lib/market-catalog.js) — السيد ميمسحهمش
+   ولا يعيد بناءهم، عشان النشر الجديد ما يرجعش كروت الديمو القديمة. */
+try { require('./lib/market-catalog').applyCatalog(db); } catch (e) { console.error('market-catalog:', e.message); }
+const catalogRows = db.prepare("SELECT * FROM card_definitions WHERE slug LIKE 'mk-%' ORDER BY id").all();
+const useCatalog = catalogRows.length > 0;
 
 /* ---------- مجموعات ---------- */
 const groups = [
@@ -288,42 +295,62 @@ for (const [code, ans] of exprBank) {
 
 /* ---------- كروت ---------- */
 const cards = [
-  ['صاعقة', 'saeqa', 'طاقة', 'common', 42, 'بتمنيك سرعة في الحل والتنفيذ.', '⚡', '#2BE08B', '#0F5132', 12],
-  ['درع الحماية', 'dera3', 'قدرات', 'common', 38, 'بيحميك من الأسئلة الصعبة مرة واحدة.', '🛡️', '#4C8DFF', '#122A55', 12],
-  ['قدم سريعة', 'qadam', 'طاقة', 'common', 45, 'بتخليك تلحق السؤال قبل ما الوقت يخلص.', '👟', '#2BE08B', '#134E4A', 12],
-  ['قفاز الحارس', 'qafaz', 'قدرات', 'common', 40, 'بيمنع خصم نقطة واحدة.', '🧤', '#9AA9C4', '#1C2740', 12],
-  ['تمريرة ذكية', 'tamrera', 'قدرات', 'common', 44, 'بتخليك تختار سؤال أسهل في الماتش.', '🎯', '#F5C451', '#4A3A10', 12],
-  ['شعلة صغيرة', 'sha3la', 'طاقة', 'common', 36, 'بتولّع حماسك في أول سؤال.', '🔥', '#FF7A45', '#4A1E10', 12],
-  ['حجر أساس', 'hagar', 'قدرات', 'common', 33, 'أول كارت في أي فريق.', '🪨', '#A9714B', '#2A1B10', 12],
-  ['شراع سريع', 'shera3', 'طاقة', 'common', 41, 'بيرفع ترتيبك في لوحة الشرف.', '⛵', '#56C7C2', '#0E3B3A', 12],
-  ['نجمة الميدان', 'nagmet', 'طاقة', 'rare', 62, 'بترفع نقاطك في الحصة الجاية.', '⭐', '#F5C451', '#3A2C08', 50],
-  ['قوس الإتقان', 'qaws', 'قدرات', 'rare', 66, 'بيدي دقة أعلى في الأسئلة المتوسطة.', '🏹', '#B07BFF', '#2A1548', 50],
-  ['برج الحكمة', 'borg', 'قدرات', 'rare', 60, 'بيفتحلك تلميح في الواجب.', '🗼', '#4C8DFF', '#132B4F', 50],
-  ['مفتاح الحل', 'meftah', 'قدرات', 'rare', 64, 'بيمسح غلطة واحدة في الماتش.', '🔑', '#E0B341', '#3D2E07', 50],
-  ['ريح الشمال', 're7', 'طاقة', 'rare', 68, 'بتنقلك لسؤال جديد من غير ما تخسر دورك.', '🌪️', '#56C7C2', '#0E3B3A', 50],
-  ['كأس الحصة', 'kas', 'طاقة', 'rare', 61, 'بيتفتح لما تبقى أول الحصة.', '🏆', '#F5C451', '#3A2C08', 50],
-  ['قلب الأسد', 'asad', 'أسطوري', 'epic', 78, 'بيضاعف نقاط سؤال واحد في الماتش.', '🦁', '#FF7A45', '#4A1E10', 150],
-  ['عين الصقر', 'saqr', 'أسطوري', 'epic', 82, 'بتوريك صعوبة السؤال قبل ما تجاوب.', '🦅', '#6FA8FF', '#122A55', 150],
-  ['سيف الكود', 'seif', 'أسطوري', 'epic', 80, 'بيحسم السؤال الفاصل.', '⚔️', '#B9C2CC', '#232B3A', 150],
-  ['درع التنين', 'taneen', 'أسطوري', 'epic', 76, 'بيمنع خسارة الدور مرة.', '🐉', '#2BE08B', '#0F5132', 150],
-  ['تاج البايثون', 'tag', 'أسطوري', 'legendary', 95, 'أقوى كارت في الدوري، للي بيحضر ويكسب.', '👑', '#F5C451', '#5A4408', 400],
-  ['أسطورة الملعب', 'ostoura', 'أسطوري', 'legendary', 92, 'بيلمع في كل ماتش.', '🌟', '#B07BFF', '#2A1548', 400]
+  ['Thunder Strike', 'saeqa', 'طاقة', 'common', 42, 'بتمنيك سرعة في الحل والتنفيذ.', '⚡', '#2BE08B', '#0F5132', 12],
+  ['Shield Wall', 'dera3', 'قدرات', 'common', 38, 'بيحميك من الأسئلة الصعبة مرة واحدة.', '🛡️', '#4C8DFF', '#122A55', 12],
+  ['Quick Feet', 'qadam', 'طاقة', 'common', 45, 'بتخليك تلحق السؤال قبل ما الوقت يخلص.', '👟', '#2BE08B', '#134E4A', 12],
+  ['Keeper Gloves', 'qafaz', 'قدرات', 'common', 40, 'بيمنع خصم نقطة واحدة.', '🧤', '#9AA9C4', '#1C2740', 12],
+  ['Smart Pass', 'tamrera', 'قدرات', 'common', 44, 'بتخليك تختار سؤال أسهل في الماتش.', '🎯', '#F5C451', '#4A3A10', 12],
+  ['Spark', 'sha3la', 'طاقة', 'common', 36, 'بتولّع حماسك في أول سؤال.', '🔥', '#FF7A45', '#4A1E10', 12],
+  ['Cornerstone', 'hagar', 'قدرات', 'common', 33, 'أول كارت في أي فريق.', '🪨', '#A9714B', '#2A1B10', 12],
+  ['Tail Wind', 'shera3', 'طاقة', 'common', 41, 'بيرفع ترتيبك في لوحة الشرف.', '⛵', '#56C7C2', '#0E3B3A', 12],
+  ['Midfield Star', 'nagmet', 'طاقة', 'rare', 62, 'بترفع نقاطك في الحصة الجاية.', '⭐', '#F5C451', '#3A2C08', 50],
+  ['Precision Arc', 'qaws', 'قدرات', 'rare', 66, 'بيدي دقة أعلى في الأسئلة المتوسطة.', '🏹', '#B07BFF', '#2A1548', 50],
+  ['Wisdom Tower', 'borg', 'قدرات', 'rare', 60, 'بيفتحلك تلميح في الواجب.', '🗼', '#4C8DFF', '#132B4F', 50],
+  ['Master Key', 'meftah', 'قدرات', 'rare', 64, 'بيمسح غلطة واحدة في الماتش.', '🔑', '#E0B341', '#3D2E07', 50],
+  ['North Wind', 're7', 'طاقة', 'rare', 68, 'بتنقلك لسؤال جديد من غير ما تخسر دورك.', '🌪️', '#56C7C2', '#0E3B3A', 50],
+  ['Session Cup', 'kas', 'طاقة', 'rare', 61, 'بيتفتح لما تبقى أول الحصة.', '🏆', '#F5C451', '#3A2C08', 50],
+  ['Lion Heart', 'asad', 'أسطوري', 'epic', 78, 'بيضاعف نقاط سؤال واحد في الماتش.', '🦁', '#FF7A45', '#4A1E10', 150],
+  ['Hawk Eye', 'saqr', 'أسطوري', 'epic', 82, 'بتوريك صعوبة السؤال قبل ما تجاوب.', '🦅', '#6FA8FF', '#122A55', 150],
+  ['Code Blade', 'seif', 'أسطوري', 'epic', 80, 'بيحسم السؤال الفاصل.', '⚔️', '#B9C2CC', '#232B3A', 150],
+  ['Dragon Guard', 'taneen', 'أسطوري', 'epic', 76, 'بيمنع خسارة الدور مرة.', '🐉', '#2BE08B', '#0F5132', 150],
+  ['Python Crown', 'tag', 'أسطوري', 'legendary', 95, 'أقوى كارت في الدوري، للي بيحضر ويكسب.', '👑', '#F5C451', '#5A4408', 400],
+  ['Pitch Legend', 'ostoura', 'أسطوري', 'legendary', 92, 'بيلمع في كل ماتش.', '🌟', '#B07BFF', '#2A1548', 400]
 ];
 const cdStmt = db.prepare('INSERT INTO card_definitions(name, slug, category, rarity, power, description, emoji, color1, color2, is_tradeable, quick_sell) VALUES (?,?,?,?,?,?,?,?,?,1,?)');
 const defs = [];
-for (const [name, slug, cat, rarity, power, desc, emoji, c1, c2, qs] of cards) {
-  const id = Number(cdStmt.run(name, slug, cat, rarity, power, desc, emoji, c1, c2, qs).lastInsertRowid);
-  defs.push({ id, name, rarity, cat, power });
+if (!useCatalog) {
+  for (const [name, slug, cat, rarity, power, desc, emoji, c1, c2, qs] of cards) {
+    const id = Number(cdStmt.run(name, slug, cat, rarity, power, desc, emoji, c1, c2, qs).lastInsertRowid);
+    defs.push({ id, name, rarity, cat, power });
+  }
 }
 /* كروت الأماكن (مش للتداول) */
-const venueCardNames = ['كارت القاهرة', 'كارت باريس', 'كارت لندن', 'كارت دبي', 'كارت روما', 'كارت سيدني', 'كارت نيويورك', 'كارت طوكيو', 'كارت ريو', 'كارت لاس فيجاس'];
+const venueCardNames = ['Cairo Star', 'Rome Star', 'Dubai Star', 'London Star', 'Tokyo Star', 'Vegas Star', 'Sydney Star', 'Rio Star', 'New York Star', 'Paris Star'];
+/* سلم التير: كل مكان صعوبته أعلى، كرته أغلى وأقوى */
+const VENUE_TIERS = [
+  { tier: 'bronze',   rarity: 'common',    power: 62 },  /* cairo    60-64 */
+  { tier: 'bronze',   rarity: 'common',    power: 67 },  /* rome     65-69 */
+  { tier: 'silver',   rarity: 'rare',      power: 72 },  /* dubai    70-74 */
+  { tier: 'silver',   rarity: 'rare',      power: 77 },  /* london   75-79 */
+  { tier: 'gold',     rarity: 'rare',      power: 82 },  /* tokyo    80-84 */
+  { tier: 'legend',   rarity: 'legendary', power: 98 },  /* vegas    98-99 */
+  { tier: 'gold',     rarity: 'epic',      power: 86 },  /* sydney   85-88 */
+  { tier: 'platinum', rarity: 'epic',      power: 90 },  /* rio      89-91 */
+  { tier: 'platinum', rarity: 'epic',      power: 93 },  /* newyork  92-94 */
+  { tier: 'elite',    rarity: 'legendary', power: 96 }   /* paris    95-97 */
+];
 const venueCardIds = [];
+const venueIns = db.prepare('INSERT INTO card_definitions(name, slug, category, rarity, power, description, emoji, color1, color2, is_tradeable, quick_sell, tier) VALUES (?,?,?,?,?,?,?,?,?,0,0,?)');
 for (let i = 0; i < venueCardNames.length; i++) {
-  const id = Number(db.prepare('INSERT INTO card_definitions(name, slug, category, rarity, power, description, emoji, color1, color2, is_tradeable, quick_sell) VALUES (?,?,?,?,?,?,?,?,?,0,0)')
-    .run(venueCardNames[i], 'venue-' + (i + 1), 'أسطوري', 'legendary', 99, 'كارت المكان الحصري. مش بيتداول، ده إنجاز.', '🏅', '#F5C451', '#2A1548').lastInsertRowid);
+  const vt = VENUE_TIERS[i];
+  const slug = 'venue-' + (i + 1);
+  const found = db.prepare('SELECT id FROM card_definitions WHERE slug = ?').get(slug);
+  const id = found ? found.id : Number(venueIns.run(venueCardNames[i], slug, 'venue', vt.rarity, vt.power, 'كارت المكان الحصري. مش بيتداول، ده إنجاز.', '🏅', '#F5C451', '#2A1548', vt.tier).lastInsertRowid);
   venueCardIds.push(id);
-  defs.push({ id, name: venueCardNames[i], rarity: 'legendary', cat: 'أسطوري', power: 99 });
+  defs.push({ id, name: venueCardNames[i], rarity: vt.rarity, cat: 'venue', power: vt.power, tier: vt.tier });
 }
+/* الكتالوج محفوظ: نقرا التمانية من الداتابيز ونوزّع منهم على الطلاب */
+if (useCatalog) for (const r of catalogRows) defs.push({ id: r.id, name: r.name, rarity: r.rarity, cat: r.category, power: r.power, tier: r.tier });
 
 /* ---------- أسئلة الحصص: عادي + الدقيقة المحظوظة + ضربات الجزاء ---------- */
 const sessionQStmt = db.prepare('INSERT INTO questions(text, type, options, correct_index, difficulty, points, category, session_id, mode) VALUES (?,?,?,?,?,?,?,?,?)');
@@ -355,6 +382,7 @@ const mStmt = db.prepare('INSERT INTO card_market(definition_id, base_price, mar
 const phStmt = db.prepare('INSERT INTO price_history(definition_id, price, source, created_at) VALUES (?,?,?,?)');
 const today = new Date().toISOString().slice(0, 10);
 for (const d of defs) {
+  if (db.prepare('SELECT 1 FROM card_market WHERE definition_id = ?').get(d.id)) continue; /* الكتالوج بيحدد سعره */
   const [mn, mx, base] = RANGES[d.rarity];
   const price = Math.round(base * (0.9 + rnd() * 0.3));
   mStmt.run(d.id, base, price, mn, mx, price, Math.round(price * 0.98), price, today);
@@ -368,14 +396,20 @@ for (const d of defs) {
 
 /* ---------- كروت الطلاب ---------- */
 const ciStmt = db.prepare('INSERT INTO card_instances(definition_id, owner_id, source, acquired_at) VALUES (?,?,?,?)');
-const tradeableDefs = defs.filter(d => d.id <= 20);
+const tradeableDefs = useCatalog ? defs.filter(d => d.cat === 'لاعب') : defs.filter(d => d.id <= 20);
 function giveCard(userId, defId, source) {
   return Number(ciStmt.run(defId, userId, source || 'package', D.nowIso()).lastInsertRowid);
 }
+/* كروت الأماكن: الطالب بياخد ٦ كروت موزعة على التيرات (إنجاز، مش للتداول) */
+if (students[0] && venueCardIds.length) {
+  [0, 2, 4, 6, 7, 9].forEach(i => { if (venueCardIds[i]) giveCard(students[0].id, venueCardIds[i], 'venue'); });
+}
+
 for (const st of students) {
   const n = st.idx === 0 ? 6 : intBetween(2, 4);
   for (let i = 0; i < n; i++) {
-    const pool = tradeableDefs.filter(d => d.rarity === (rnd() > 0.82 ? 'rare' : rnd() > 0.5 ? 'common' : 'rare'));
+    const want = rnd() > 0.82 ? 'rare' : (rnd() > 0.5 ? 'common' : 'rare');
+    const pool = tradeableDefs.filter(d => d.rarity === want).length ? tradeableDefs.filter(d => d.rarity === want) : tradeableDefs;
     giveCard(st.id, pick(pool).id, pick(['package', 'craft', 'admin']));
   }
 }
@@ -383,36 +417,35 @@ for (const st of students) {
 
 /* ---------- الأماكن ---------- */
 const venues = [
-  ['القاهرة', 'cairo', 'CAIRO KASBAH — بداية الدوري، أسئلة سهلة.', '#1E7F4F', '#0B3B24', '#2BE08B', 'cairo', 0, 'easy', 1, 100, 200, 5],
-  ['باريس', 'paris', 'PARIS PALAIS — قصر الأنوار، أسئلة سهلة.', '#8F6A1E', '#3B2A0A', '#F5C451', 'paris', 50, 'easy', 2, 100, 200, 6],
-  ['لندن', 'london', 'LONDON PALACE — جو بارد وتركيز عالي.', '#4B4F8F', '#1B1D3A', '#6FA8FF', 'london', 100, 'easy', 3, 100, 200, 3],
-  ['دبي', 'dubai', 'DUBAI MARINA — أضواء ذهبية، أسئلة متوسطة.', '#8F1E5F', '#3B0A24', '#FF7AC8', 'dubai', 200, 'medium', 4, 100, 200, 4],
-  ['روما', 'rome', 'ROME COLOSSEUM — الكولوسيوم، أسئلة متوسطة.', '#8F3A1E', '#3B150A', '#FF9A45', 'rome', 300, 'medium', 5, 100, 200, 2],
-  ['سيدني', 'sydney', 'SYDNEY HARBOUR — الميناء، أسئلة متوسطة.', '#1E5F8F', '#0A2C42', '#4C8DFF', 'sydney', 400, 'medium', 6, 100, 200, 1],
-  ['نيويورك', 'newyork', 'NEW YORK PLAZA — المدينة اللي ما بتنامش.', '#8F5A1E', '#3B240A', '#FFB545', 'newyork', 500, 'hard', 7, 100, 200, 0],
-  ['طوكيو', 'tokyo', 'TOKYO TEMPLE — نيون وسرعة، أسئلة صعبة.', '#1E3A8F', '#0A153B', '#B07BFF', 'tokyo', 650, 'hard', 8, 100, 200, 5],
-  ['ريو', 'rio', 'RIO CARNAVAL — كرنفال وأسئلة صعبة.', '#1E8F7A', '#0A3B32', '#2BE0C8', 'rio', 800, 'hard', 9, 100, 200, 6],
-  ['لاس فيجاس', 'vegas', 'LAS VEGAS STRIP — أعلى مستوى في الدوري.', '#3B2A0A', '#120A02', '#F5C451', 'vegas', 1000, 'hard', 10, 100, 200, 4]
+  ['Cairo Kasbah', 'cairo', 'بداية الدوري، طاولة خضرا وإضاءة دافية.', '#1E7F4F', '#0B3B24', '#2BE08B', 'cairo', 0, 'easy', 3, 1000, 2000, 5, 'friend'],
+  ['Rome Colosseum', 'rome', 'مدرج قديم وأجواء لاتينية، أسئلة سهلة.', '#9A7A32', '#3A2A10', '#E8C878', 'rome', 50, 'easy', 2, 500, 1000, 6, 'online'],
+  ['Dubai Marina', 'dubai', 'أضواء ذهبية وطاولة فخمة، أسئلة متوسطة.', '#8F6A1E', '#3B2A0A', '#F5C451', 'dubai', 150, 'medium', 8, 30000, 60000, 4, 'friend'],
+  ['London Palace', 'london', 'جو بارد وتركيز عالي، أسئلة صعبة شوية.', '#4B4F8F', '#1B1D3A', '#6FA8FF', 'london', 300, 'medium', 1, 200, 400, 3, 'online'],
+  ['Tokyo Temple', 'tokyo', 'نيون بنفسجي وسرعة، أسئلة صعبة.', '#6F1E8F', '#2A0A3B', '#B07BFF', 'tokyo', 500, 'hard', 4, 2500, 5000, 2, 'friend'],
+  ['Las Vegas Strip', 'vegas', 'أعلى مستوى في الدوري، للي خلّص كل حاجة.', '#8F1E2E', '#3B0A12', '#FF7A45', 'vegas', 800, 'hard', 10, 50000, 100000, 1, 'online'],
+  ['Sydney Harbour', 'sydney', 'ميناء وأوبرا هاوس، أسئلة صعبة.', '#8A6A32', '#241A0C', '#E8C48A', 'sydney', 1100, 'hard', 9, 40000, 80000, 1, 'friend'],
+  ['Rio Carnaval', 'rio', 'ألوان الكرنفال وحرارة، أسئلة صعبة.', '#127A6A', '#07302A', '#4FE0C2', 'rio', 1400, 'hard', 7, 20000, 40000, 1, 'online'],
+  ['New York Plaza', 'newyork', 'أضواء المدينة وسرعة، أسئلة صعبة.', '#C06018', '#3A1A04', '#FFB066', 'newyork', 1700, 'expert', 6, 10000, 20000, 1, 'friend'],
+  ['Paris Palais', 'paris', 'أرقى طاولة في الدوري، أسئلة صعبة.', '#5A2AA8', '#1A0C3A', '#C2A8FF', 'paris', 2000, 'expert', 5, 5000, 10000, 1, 'online']
 ];
-const vStmt = db.prepare('INSERT INTO venues(name, slug, description, table_color, felt_color, accent_color, sound_key, unlock_points, difficulty, sort_order, entry_fee, prize, event_weekday) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+const vStmt = db.prepare('INSERT INTO venues(name, slug, description, table_color, felt_color, accent_color, sound_key, unlock_points, difficulty, sort_order, entry_fee, prize, event_weekday, venue_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
 const venueIds = venues.map(v => Number(vStmt.run(...v).lastInsertRowid));
 /* مكافآت كل مكان */
 const rStmt = db.prepare('INSERT INTO venue_rewards(venue_id, threshold, reward_type, coins, card_definition_id, label) VALUES (?,?,?,?,?,?)');
 venueIds.forEach((vid, i) => {
-  rStmt.run(vid, 5, 'coins', 50, null, '50 كوين');
-  rStmt.run(vid, 10, 'card', 0, defs.find(d => d.rarity === 'common').id, 'كارت Common');
-  rStmt.run(vid, 20, 'venue_card', 0, venueCardIds[i], 'كارت المكان');
-  rStmt.run(vid, 30, 'coins_badge', 100, null, '100 كوين + شارة');
+  rStmt.run(vid, 5, 'coins', 50, null, '50 coins');
+  rStmt.run(vid, 10, 'card', 0, defs.find(d => d.rarity === 'common').id, 'Common card');
+  rStmt.run(vid, 20, 'venue_card', 0, venueCardIds[i], 'Venue card');
 });
 
 /* ---------- فوز الطلاب في الأماكن ---------- */
 const vwStmt = db.prepare('INSERT INTO venue_wins(venue_id, user_id, wins) VALUES (?,?,?)');
 const rcStmt = db.prepare('INSERT INTO reward_claims(user_id, venue_id, threshold, claimed_at) VALUES (?,?,?,?)');
 // الطالب التجريبي: 19 فوز في الإسكندرية (عشان مكافأة الـ20 تتجرب)، و3 في القاهرة
-vwStmt.run(venueIds[0], students[0].id, 19);
-vwStmt.run(venueIds[1], students[0].id, 3);
-rcStmt.run(students[0].id, venueIds[0], 5, D.nowIso());
-rcStmt.run(students[0].id, venueIds[0], 10, D.nowIso());
+vwStmt.run(venueIds[1], students[0].id, 19);
+vwStmt.run(venueIds[0], students[0].id, 3);
+rcStmt.run(students[0].id, venueIds[1], 5, D.nowIso());
+rcStmt.run(students[0].id, venueIds[1], 10, D.nowIso());
 // شوية طلاب تانيين عندهم فوز
 for (let i = 1; i < 10; i++) {
   vwStmt.run(venueIds[i % 2], students[i].id, intBetween(1, 14));
@@ -508,14 +541,17 @@ students.slice(0, carryTargets.length).forEach((st, i) => {
 /* ---------- أوامر السوق ---------- */
 // نوزّع كروت على طلاب تانيين، وبعدها نعمل أوامر بيع وشراء
 const allInstances = db.prepare('SELECT * FROM card_instances WHERE is_locked = 0 AND owner_id IS NOT NULL').all();
-const mine = allInstances.filter(ci => ci.owner_id === students[0].id && ci.definition_id <= 20);
-const others = allInstances.filter(ci => ci.owner_id !== students[0].id && ci.definition_id <= 20);
+const tradeableIdSet = new Set(tradeableDefs.map(d => d.id));
+const mine = allInstances.filter(ci => ci.owner_id === students[0].id && tradeableIdSet.has(ci.definition_id));
+const others = allInstances.filter(ci => ci.owner_id !== students[0].id && tradeableIdSet.has(ci.definition_id));
 // بنسيب للطالب التجريبي كروت متاحة، ونعرض واحد بس بتاعه للبيع
 const sellPool = [...others.slice(0, 14), ...mine.slice(0, 1)];
 const orderStmt = db.prepare('INSERT INTO market_orders(definition_id, side, user_id, price, card_instance_id, coins_held, status, expires_at) VALUES (?,?,?,?,?,?,?,?)');
 let sellMade = 0;
 for (const ci of sellPool) {
   if (sellMade >= 15) break;
+  /* كروت الكتالوج عروضها بتيجي من applyCatalog بسعر السلّم بالظبط */
+  if (useCatalog && tradeableIdSet.has(ci.definition_id)) continue;
   const m = db.prepare('SELECT * FROM card_market WHERE definition_id = ?').get(ci.definition_id);
   if (!m) continue;
   const band = Math.floor(m.market_price * 0.12);
@@ -553,6 +589,8 @@ payStmt.run(students[1].id, 100, 1200, 'instapay', 'IP-884213', 'تحويل من
 payStmt.run(students[2].id, 50, 600, 'instapay', 'IP-771902', 'دفع الترم', 'pending', D.nowIso(), null, null);
 payStmt.run(students[3].id, 50, 600, 'instapay', 'IP-660451', 'دفع الترم', 'approved', D.addDaysIso(-3), adminId, D.addDaysIso(-3));
 
+/* الكتالوج بيتطبّق تاني بعد السيد — يظبط الأسعار والصور ويعمل عروض البيع */
+try { require('./lib/market-catalog').applyCatalog(db); } catch (e) { console.error('market-catalog:', e.message); }
 console.log('تم تجهيز الداتابيز:');
 console.log('  - 1 أدمن + ' + students.length + ' طالب في ' + groups.length + ' مجموعات');
 console.log('  - ' + sessions.length + ' حصة و' + assignments.length + ' واجب');

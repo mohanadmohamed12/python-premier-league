@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 240" role="img" aria-label="دوري البايثون Python Premier League">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38D9FF"/><stop offset=".55" stop-color="#4BFFC3"/><stop offset="1" stop-color="#FFD166"/></linearGradient><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173B63"/><stop offset="1" stop-color="#04101F"/></linearGradient></defs>
+<path d="M120 12 205 42v72c0 57-35 94-85 114C70 208 35 171 35 114V42Z" fill="url(#s)" stroke="url(#g)" stroke-width="8"/>
+<path d="M72 166c-24 0-38-16-38-36s15-35 38-35h34c16 0 26-9 26-23" fill="none" stroke="url(#g)" stroke-width="25" stroke-linecap="round"/>
+<circle cx="143" cy="62" r="27" fill="url(#g)"/><circle cx="134" cy="56" r="6" fill="#04101F"/><circle cx="153" cy="56" r="6" fill="#04101F"/>
+<circle cx="120" cy="176" r="24" fill="#fff"/><path d="M120 158l14 11-5 17h-18l-5-17Z" fill="#04101F"/>
+<text x="245" y="105" font-family="Arial,sans-serif" font-size="58" font-weight="800" fill="#FFFFFF">دوري البايثون</text>
+<text x="248" y="158" font-family="Arial,sans-serif" font-size="30" font-weight="700" letter-spacing="4" fill="#4BFFC3">PYTHON PREMIER LEAGUE</text>
+</svg>
