@@ -6,104 +6,18 @@
 <meta name="color-scheme" content="light" />
 <link rel="icon" href="data:," />
 <title>جدول الحصص والروابط الأونلاين — دوري البايثون</title>
-<style>
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body {
-    background: #ffffff;
-    color: #111;
-    font-family: Tahoma, "Segoe UI", Arial, sans-serif;
-    padding: 18px 14px calc(28px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-  }
-  .wrap { max-width: 1280px; margin: 0 auto; }
-
-  .toolbar {
-    display: flex; flex-wrap: wrap; gap: 10px;
-    justify-content: space-between; align-items: center;
-    margin-bottom: 14px;
-  }
-  .toolbar a, .toolbar button {
-    font-family: inherit; font-size: 14px; font-weight: bold;
-    min-height: 40px; padding: 9px 18px;
-    border: 1.5px solid #1f4e79; border-radius: 6px;
-    cursor: pointer; text-decoration: none;
-    display: inline-flex; align-items: center;
-  }
-  .toolbar a { color: #1f4e79; background: #fff; }
-  .toolbar button { color: #fff; background: #1f4e79; }
-  .toolbar a:hover { background: #eaf1f8; }
-  .toolbar button:hover { background: #173c5e; }
-
-  .sheet { border: 2px solid #000; background: #fff; }
-  .sheet-head {
-    text-align: center; padding: 14px 10px 12px;
-    border-bottom: 1.5px solid #000;
-  }
-  .sheet-head h1 { margin: 0; font-size: clamp(19px, 3.4vw, 27px); font-weight: bold; line-height: 1.5; }
-  .sheet-head p { margin: 2px 0 0; font-size: clamp(15px, 2.6vw, 20px); font-weight: bold; line-height: 1.6; }
-
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  th, td {
-    border: 1px solid #000;
-    padding: 7px 6px;
-    font-size: 13.5px; line-height: 1.55;
-    text-align: center; vertical-align: middle;
-    overflow-wrap: break-word;
-  }
-  thead th { background: #1f4e79; color: #fff; font-weight: bold; font-size: 13px; }
-  tbody tr { background: #fff; }
-  td.code, td.room { direction: ltr; unicode-bidi: embed; font-weight: bold; }
-  td.en { direction: ltr; unicode-bidi: embed; }
-  td.soon { color: #0563c1; text-decoration: underline; }
-
-  col.c-num { width: 3.5%; } col.c-code { width: 7%; }
-  col.c-ar { width: 15%; } col.c-en { width: 16%; }
-  col.c-track { width: 13%; } col.c-level { width: 9%; }
-  col.c-type { width: 7.5%; } col.c-place { width: 7%; }
-  col.c-day { width: 8%; } col.c-time { width: 8%; }
-  col.c-room { width: 6.5%; } col.c-link { width: 10.5%; }
-
-  .note { margin: 12px 2px 0; font-size: 13.5px; line-height: 1.8; color: #333; }
-
-  /* Phone: each row becomes a stacked card with its column labels */
-  @media (max-width: 760px) {
-    body { padding: 12px 10px calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
-    table, tbody, tr, td { display: block; width: 100%; }
-    thead, colgroup { display: none; }
-    tbody tr { border-bottom: 2px solid #000; padding: 6px 0; }
-    tbody tr:last-child { border-bottom: none; }
-    td {
-      border: none; text-align: right;
-      display: flex; justify-content: space-between; gap: 14px;
-      padding: 5px 12px; font-size: 14px;
-    }
-    td::before {
-      content: attr(data-label);
-      font-weight: bold; color: #1f4e79; flex: 0 0 auto;
-      text-decoration: none;
-    }
-    td.en, td.code, td.room { direction: rtl; }
-    td.en span, td.code span, td.room span { direction: ltr; unicode-bidi: embed; }
-  }
-
-  @media print {
-    .toolbar { display: none; }
-    body { padding: 0; }
-    .wrap { max-width: none; }
-    @page { size: A4 landscape; margin: 10mm; }
-  }
-</style>
+<style>*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:radial-gradient(900px 500px at 85% -10%,rgba(139,109,255,.35),transparent),linear-gradient(160deg,#17141f,#241e33 55%,rgba(15,124,110,.35));color:#17141f;min-height:100vh;padding:22px 14px 40px}.wrap{max-width:1240px;margin:auto}.toolbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}.toolbar a,.toolbar button{font:inherit;font-weight:800;border-radius:999px;padding:11px 20px;text-decoration:none;cursor:pointer;border:0}.toolbar a{background:#fcfbf7;color:#3a2a96}.toolbar button{background:linear-gradient(180deg,#7a5cf0,#4330b8);color:#fff}.sheet{background:transparent;border:0}.sheet-head{color:#fff;text-align:right;padding:26px 8px 20px;border:0}.sheet-head h1{margin:0;font-size:clamp(30px,5vw,52px);line-height:1.25}.sheet-head p{color:#f2cb70;font-weight:800;font-size:20px;margin:6px 0 0}table{width:100%;border-collapse:separate;border-spacing:0;background:#fcfbf7;border-radius:26px;overflow:hidden;box-shadow:0 30px 70px -30px rgba(0,0,0,.8)}th{background:#241e33;color:#fff;padding:14px 8px;font-size:13px}td{padding:12px 8px;text-align:center;border-bottom:1px solid rgba(23,20,31,.08);font-size:14px}tbody tr:nth-child(even){background:#f4f1e9}tbody tr:hover{background:#e4f4f0}td.code,td.room{direction:ltr;font-weight:900;color:#5b3fd6}td.en{direction:ltr}td.soon{color:#0f7c6e;font-weight:800;text-decoration:none}.note{color:#e9e5db;margin:16px 4px}@media(max-width:760px){table,tbody,tr,td{display:block;width:100%}thead,colgroup{display:none}tbody tr{background:#fcfbf7;border-radius:18px;margin:10px 0;padding:8px}td{display:flex;justify-content:space-between;gap:14px;text-align:right;border:0}td::before{content:attr(data-label);font-weight:900;color:#5b3fd6}}@media print{.toolbar{display:none}body{background:#fff;padding:0}.sheet-head{color:#000}table{box-shadow:none}}</style>
 </head>
 <body>
 <div class="wrap">
   <div class="toolbar">
-    <a href="https://mohanadmohamed12.github.io/python-premier-league/">← العودة للرئيسية</a>
+    <a href="./">← العودة للرئيسية</a>
     <button type="button" onclick="window.print()">🖨 طباعة الجدول</button>
   </div>
 
   <div class="sheet">
     <div class="sheet-head">
-      <h1>دوري البايثون — أشبال البرمجة الرقمية</h1>
+      <h1>دوري البايثون</h1>
       <p>جدول الحصص والروابط الأونلاين</p>
     </div>
 
