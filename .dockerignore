@@ -1,0 +1,11 @@
+# Keep the build context small; the Dockerfile copies only what the app needs.
+data/
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+node_modules
+.git
+.gitignore
+screenshots
+*.log

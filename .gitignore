@@ -1,0 +1,6 @@
+data/ppl.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+node_modules
+screenshots/

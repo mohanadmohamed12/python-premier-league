@@ -1,0 +1,16 @@
+{
+  "name": "python-premier-league",
+  "version": "1.0.0",
+  "description": "دوري البايثون - منصة تعليمية لمدرّس بايثون",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node seed.js --force",
+    "dev": "node server.js"
+  },
+  "engines": { "node": ">=22.5.0" },
+  "license": "MIT",
+  "private": true,
+  "dependencies": {}
+}
