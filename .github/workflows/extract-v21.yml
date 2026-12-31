@@ -1,0 +1,37 @@
+name: Extract v21 deploy zip
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip contents to repo root
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/ppl-extract && mkdir -p /tmp/ppl-extract
+          unzip -q -o ppl-v21-render-deploy.zip -d /tmp/ppl-extract
+          rm -rf /tmp/ppl-extract/__MACOSX
+          find /tmp/ppl-extract -name .DS_Store -delete
+          SRC=/tmp/ppl-extract
+          if [ ! -f "$SRC/render.yaml" ]; then
+            TOP=$(find "$SRC" -mindepth 2 -maxdepth 3 -name render.yaml -print -quit)
+            if [ -n "$TOP" ]; then SRC=$(dirname "$TOP"); fi
+          fi
+          echo "Source root: $SRC"
+          ls -la "$SRC"
+          test -f "$SRC/render.yaml"
+          test -f "$SRC/server.js" || test -f "$SRC/package.json"
+          COUNT=$(find "$SRC" -type f | wc -l)
+          echo "Files in zip: $COUNT"
+          test "$COUNT" -gt 10
+          rsync -a --delete --exclude .git/ --exclude .github/ "$SRC"/ ./
+          rm -f ppl-v21-render-deploy.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Extract ppl v21 render deploy contents" || echo "Nothing to commit"
+          git push
