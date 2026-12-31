@@ -22,10 +22,10 @@ jobs:
         run: |
           mkdir -p _site
           cp -a public/. _site/
-          sed -i 's|href="/app.html"|href="app.html"|g; s|href="/favicon.ico"|href="favicon.ico"|g' _site/index.html
+          find _site -type f \( -name "*.html" -o -name "*.css" -o -name "*.js" \) -exec perl -i -pe "s{([\"'\(=])/([A-Za-z])}{\$1\$2}g" {} +
           printf '{"status":"ok","service":"python-premier-league"}' > _site/healthz.json
           test -s _site/index.html
-          ls -la _site
+          grep -o 'src="[^"]*"' _site/index.html | head
       - uses: actions/configure-pages@v5
         with:
           enablement: true
