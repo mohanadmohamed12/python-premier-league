@@ -66,6 +66,6 @@ function render(){
 function checkChallenge(){let c=document.getElementById('code').value;if(ch[2].every(k=>c.includes(k))){S.ch[week]=1;chMsg.textContent=' أحسنت يا بطل! +25 نقطة ✅';save()}else chMsg.textContent=' حاول مرة أخرى: تأكد من استخدام '+ch[2].join(' و ')}
 function saveScore(){let n=player.value.trim();if(!n)return alert('اكتب اسمك أولا');S.board=S.board.filter(r=>r.n!=n);S.board.push({n,p:points()});save()}
 function makeCert(){if(points()<50)return alert('اجمع 50 نقطة أولا لفتح الشهادة');certWho.textContent=certName.value||'بطل دوري البايثون';certWhy.textContent='لإتمام مستويات ومشاريع دوري البايثون بنجاح بمجموع '+points()+' نقطة';certDate.textContent=new Date().toLocaleDateString('ar-EG');cert.style.display='block';cert.scrollIntoView()}
-function downloadReport(){let t='تقرير تقدم دوري البايثون\nالنقاط: '+points()+'\nمستويات منجزة: '+Object.keys(S.done).length+'\nمشاريع: '+Object.keys(S.proj).length+'\nتحديات أسبوعية: '+Object.keys(S.ch).length;let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='progress-report.txt';a.click()}
+function downloadReport(){let n=String.fromCharCode(10);let t=['Progress report - Python Premier League','Points: '+points(),'Levels: '+Object.keys(S.done).length,'Projects: '+Object.keys(S.proj).length,'Weekly challenges: '+Object.keys(S.ch).length].join(n);let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='progress-report.txt';a.click()}
 render();
 </script></body></html>
