@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>جدول الحصص والروابط الأونلاين — دوري البايثون</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #ffffff;
+    color: #111;
+    font-family: Tahoma, "Segoe UI", Arial, sans-serif;
+    padding: 18px 14px calc(28px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    justify-content: space-between; align-items: center;
+    margin-bottom: 14px;
+  }
+  .toolbar a, .toolbar button {
+    font-family: inherit; font-size: 14px; font-weight: bold;
+    min-height: 40px; padding: 9px 18px;
+    border: 1.5px solid #1f4e79; border-radius: 6px;
+    cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center;
+  }
+  .toolbar a { color: #1f4e79; background: #fff; }
+  .toolbar button { color: #fff; background: #1f4e79; }
+  .toolbar a:hover { background: #eaf1f8; }
+  .toolbar button:hover { background: #173c5e; }
+
+  .sheet { border: 2px solid #000; background: #fff; }
+  .sheet-head {
+    text-align: center; padding: 14px 10px 12px;
+    border-bottom: 1.5px solid #000;
+  }
+  .sheet-head h1 { margin: 0; font-size: clamp(19px, 3.4vw, 27px); font-weight: bold; line-height: 1.5; }
+  .sheet-head p { margin: 2px 0 0; font-size: clamp(15px, 2.6vw, 20px); font-weight: bold; line-height: 1.6; }
+
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td {
+    border: 1px solid #000;
+    padding: 7px 6px;
+    font-size: 13.5px; line-height: 1.55;
+    text-align: center; vertical-align: middle;
+    overflow-wrap: break-word;
+  }
+  thead th { background: #1f4e79; color: #fff; font-weight: bold; font-size: 13px; }
+  tbody tr { background: #fff; }
+  td.code, td.room { direction: ltr; unicode-bidi: embed; font-weight: bold; }
+  td.en { direction: ltr; unicode-bidi: embed; }
+  td.soon { color: #0563c1; text-decoration: underline; }
+
+  col.c-num { width: 3.5%; } col.c-code { width: 7%; }
+  col.c-ar { width: 15%; } col.c-en { width: 16%; }
+  col.c-track { width: 13%; } col.c-level { width: 9%; }
+  col.c-type { width: 7.5%; } col.c-place { width: 7%; }
+  col.c-day { width: 8%; } col.c-time { width: 8%; }
+  col.c-room { width: 6.5%; } col.c-link { width: 10.5%; }
+
+  .note { margin: 12px 2px 0; font-size: 13.5px; line-height: 1.8; color: #333; }
+
+  /* Phone: each row becomes a stacked card with its column labels */
+  @media (max-width: 760px) {
+    body { padding: 12px 10px calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+    table, tbody, tr, td { display: block; width: 100%; }
+    thead, colgroup { display: none; }
+    tbody tr { border-bottom: 2px solid #000; padding: 6px 0; }
+    tbody tr:last-child { border-bottom: none; }
+    td {
+      border: none; text-align: right;
+      display: flex; justify-content: space-between; gap: 14px;
+      padding: 5px 12px; font-size: 14px;
+    }
+    td::before {
+      content: attr(data-label);
+      font-weight: bold; color: #1f4e79; flex: 0 0 auto;
+      text-decoration: none;
+    }
+    td.en, td.code, td.room { direction: rtl; }
+    td.en span, td.code span, td.room span { direction: ltr; unicode-bidi: embed; }
+  }
+
+  @media print {
+    .toolbar { display: none; }
+    body { padding: 0; }
+    .wrap { max-width: none; }
+    @page { size: A4 landscape; margin: 10mm; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="toolbar">
+    <a href="https://mohanadmohamed12.github.io/python-premier-league/">← العودة للرئيسية</a>
+    <button type="button" onclick="window.print()">🖨 طباعة الجدول</button>
+  </div>
+
+  <div class="sheet">
+    <div class="sheet-head">
+      <h1>دوري البايثون — أشبال البرمجة الرقمية</h1>
+      <p>جدول الحصص والروابط الأونلاين</p>
+    </div>
+
+    <table>
+      <colgroup>
+        <col class="c-num"><col class="c-code"><col class="c-ar"><col class="c-en">
+        <col class="c-track"><col class="c-level"><col class="c-type"><col class="c-place">
+        <col class="c-day"><col class="c-time"><col class="c-room"><col class="c-link">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>م</th>
+          <th>كود الحصة</th>
+          <th>اسم الحصة باللغة العربية</th>
+          <th>اسم الحصة باللغة الإنجليزية</th>
+          <th>المسار</th>
+          <th>المستوى</th>
+          <th>نوع الحضور</th>
+          <th>مقر الحصة</th>
+          <th>يوم الحصة</th>
+          <th>وقت الحصة</th>
+          <th>القاعة</th>
+          <th>اللينك</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <p class="note">اليوم والوقت ورابط الحصة الأونلاين يُعلن عنها قبل كل حصة.</p>
+</div>
+
+<script>
+  var sessions = [
+    ["PY01",  "المتغيرات وأنواع البيانات", "Variables and Data Types",        "أساسيات بايثون",              "المستوى الأول"],
+    ["PY02",  "الشروط والحلقات",           "Conditions and Loops",            "أساسيات بايثون",              "المستوى الثاني"],
+    ["PY03",  "الدوال والقوائم",           "Functions and Lists",             "أساسيات بايثون",              "المستوى الثالث"],
+    ["PS01",  "التفكير الخوارزمي",         "Algorithmic Thinking",            "حل المشكلات",                 "المستوى الأول"],
+    ["PS02",  "البحث والترتيب",            "Searching and Sorting",           "حل المشكلات",                 "المستوى الثاني"],
+    ["PS03",  "مسائل تنافسية",             "Competitive Problems",            "حل المشكلات",                 "المستوى الثالث"],
+    ["WEB01", "HTML وCSS",                 "HTML and CSS",                    "تطوير الويب",                 "المستوى الأول"],
+    ["WEB02", "بايثون للويب",              "Python for the Web",              "تطوير الويب",                 "المستوى الثاني"],
+    ["WEB03", "نشر مشروعك",                "Publish Your Project",            "تطوير الويب",                 "المستوى الثالث"],
+    ["AI01",  "التعامل مع البيانات",       "Working with Data",               "البيانات والذكاء الاصطناعي",  "المستوى الأول"],
+    ["AI02",  "الرسوم البيانية",           "Charts and Graphs",               "البيانات والذكاء الاصطناعي",  "المستوى الثاني"],
+    ["AI03",  "مدخل تعلم الآلة",           "Introduction to Machine Learning","البيانات والذكاء الاصطناعي",  "المستوى الثالث"]
+  ];
+
+  document.getElementById("rows").innerHTML = sessions.map(function (s, i) {
+    var room = "Room " + ((i % 6) + 1);
+    return "<tr>" +
+      '<td data-label="م">' + (i + 1) + "</td>" +
+      '<td class="code" data-label="كود الحصة"><span>' + s[0] + "</span></td>" +
+      '<td data-label="اسم الحصة باللغة العربية">' + s[1] + "</td>" +
+      '<td class="en" data-label="اسم الحصة باللغة الإنجليزية"><span>' + s[2] + "</span></td>" +
+      '<td data-label="المسار">' + s[3] + "</td>" +
+      '<td data-label="المستوى">' + s[4] + "</td>" +
+      '<td data-label="نوع الحضور">أونلاين</td>' +
+      '<td data-label="مقر الحصة">المنزل</td>' +
+      '<td data-label="يوم الحصة">يُعلن لاحقًا</td>' +
+      '<td data-label="وقت الحصة">يُعلن لاحقًا</td>' +
+      '<td class="room" data-label="القاعة"><span>' + room + "</span></td>" +
+      '<td class="soon" data-label="اللينك">يُعلن قبل الحصة</td>' +
+      "</tr>";
+  }).join("");
+</script>
+</body>
+</html>
