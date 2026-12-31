@@ -1,0 +1,12 @@
+أكواد الكوينز التجريبية (بتظهر مرة واحدة بس — بعد كده متخزنة مشفّرة):
+
+PPL-KSNP-UQ5Y  |  200 كوين  |  active  |  مكافأة حضور الأسبوع
+PPL-2V93-45DK  |  500 كوين  |  active  |  دفع كاش — يوسف
+PPL-Q3DP-A6N6  |  100 كوين  |  active  |  تعويض عن حصة فاتته
+PPL-DFUH-S3GA  |  200 كوين  |  used  |  دفع كاش — ملك
+PPL-2C78-URX8  |  300 كوين  |  used  |  دفع كاش — عمر
+PPL-BHDV-WFPU  |  150 كوين  |  used  |  مكافأة واجب
+PPL-WVHV-3PP3  |  200 كوين  |  expired  |  كود قديم
+PPL-W9UH-FJRW  |  100 كوين  |  expired  |  كود قديم
+PPL-B96W-UMJU  |  500 كوين  |  revoked  |  اتلغى بالغلط
+PPL-YUDT-BCEY  |  250 كوين  |  revoked  |  اتلغى بالغلط
