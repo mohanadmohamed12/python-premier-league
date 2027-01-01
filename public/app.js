@@ -2267,11 +2267,20 @@ async function assignmentPage(id) {
         <h3>${sub.status === 'graded' ? 'اتصحح ✅' : 'استلمنا واجبك ✅'}</h3>
         <p class="small muted" style="margin:6px 0 10px">${sub.status === 'graded' ? `درجتك ${sub.score} من ${a.max_points}` : 'هيتصحح قبل الحصة الجاية'}</p>
         <pre style="white-space:pre-wrap;font-family:inherit;font-size:15px;background:var(--bg);padding:12px;border-radius:12px">${esc(sub.content)}</pre>
+        ${sub.media_url ? (String(sub.media_url).startsWith('data:')
+          ? (sub.media_type === 'video'
+              ? `<video controls style="width:100%;margin-top:12px;border-radius:12px" src="${sub.media_url}"></video>`
+              : `<audio controls style="width:100%;margin-top:12px" src="${sub.media_url}"></audio>`)
+          : `<p style="margin-top:12px"><a class="btn" target="_blank" rel="noopener" href="${esc(sub.media_url)}">${sub.media_type === 'video' ? '🎬 افتح الفيديو' : '🎙️ افتح الصوت'}</a></p>`) : ''}
       </div>`
     : `<div class="card" style="margin-top:16px">
         <label class="field"><span>إجابتك</span>
           <textarea id="ans" placeholder="اكتب الكود أو الشرح هنا...">${esc(localStorage.getItem(draftKey) || '')}</textarea></label>
         <p class="small muted" id="save-hint">الحفظ التلقائي شغّال</p>
+        <label class="field" style="margin-top:12px"><span>🎙️🎬 أو ابعت صوت/فيديو: رابط</span>
+          <input id="media-link" placeholder="رابط صوت أو فيديو (اختياري)"></label>
+        <label class="field"><span>أو ارفع ملف صوت/فيديو صغير (لحد حوالي 1.3 ميجا)</span>
+          <input type="file" id="media-file" accept="audio/*,video/*"></label>
         <button class="btn primary block" id="submit-btn" style="margin-top:12px">سلّم الواجب</button>
       </div>`}
   </div>`;
@@ -2287,10 +2296,23 @@ async function assignmentPage(id) {
       }, 800);
     };
     document.getElementById('submit-btn').onclick = () => {
-      if (ta.value.trim().length < 5) return toast('اكتب إجابتك الأول', 'bad');
+      const link = document.getElementById('media-link').value.trim();
+      const file = document.getElementById('media-file').files[0];
+      if (ta.value.trim().length < 5 && !link && !file) return toast('اكتب إجابتك أو ابعت صوت/فيديو', 'bad');
+      if (file && file.size > 1300000) return toast('الملف كبير، خليه أقل من حوالي 1.3 ميجا أو ابعته كرابط', 'bad');
       confirmSheet('تسليم الواجب', 'مش هتقدر تعدّل بعد التسليم إلا لو المدرّس سمح. تمام؟', 'سلّم', async () => {
         try {
-          const r = await api(`/api/assignments/${id}/submit`, { method: 'POST', body: { content: ta.value } });
+          let mediaType = null, mediaUrl = link || null, mediaName = null;
+          if (file) {
+            mediaType = file.type.startsWith('video/') ? 'video' : 'audio';
+            mediaName = file.name;
+            mediaUrl = await new Promise((resolve, reject) => {
+              const fr = new FileReader(); fr.onload = () => resolve(fr.result); fr.onerror = reject;
+              fr.readAsDataURL(file);
+            });
+          } else if (link) mediaType = /video|youtube|youtu\.be|vimeo|\.mp4|\.webm/i.test(link) ? 'video' : 'audio';
+          const r = await api(`/api/assignments/${id}/submit`, { method: 'POST',
+            body: { content: ta.value, mediaType, mediaUrl, mediaName } });
           localStorage.removeItem(draftKey);
           toast(r.message); assignmentPage(id);
         } catch (e) { toast(e.message, 'bad'); }

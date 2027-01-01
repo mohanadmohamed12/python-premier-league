@@ -498,7 +498,7 @@ function boxState(userId, key, coins, lastClaim, endsAt) {
 }
 function requireAdmin(ctx) {
   const u = requireUser(ctx);
-  if (u.role !== 'admin' && u.role !== 'assistant') throw new D.AppError('مش مسموح', 403, 'forbidden');
+  if (u.role !== 'super_admin' && u.role !== 'admin' && u.role !== 'assistant') throw new D.AppError('مش مسموح', 403, 'forbidden');
   return u;
 }
 function publicUser(u) {
@@ -570,6 +570,664 @@ route('POST', '/api/me/avatar', async (ctx) => {
   if (!avatar || String(avatar).length > 4) throw new D.AppError('اختار أفاتار من اللي موجودين', 400);
   db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(String(avatar), u.id);
   json(ctx.res, 200, { ok: true, user: userBundle(db.prepare('SELECT * FROM users WHERE id = ?').get(u.id)) });
+});
+
+
+/* ================= v23: شارات/سلسلة/ملعب/متجر/أصدقاء/شهادة/حدث + سوبر أدمن ================= */
+function requireSuperAdmin(ctx) {
+  const u = requireUser(ctx);
+  if (u.role !== 'super_admin') throw new D.AppError('دي للسوبر أدمن بس', 403, 'super_admin_only');
+  return u;
+}
+function activeSuperCount() {
+  return db.prepare("SELECT COUNT(*) c FROM users WHERE role='super_admin' AND is_active=1").get().c;
+}
+/* إعداد أولي آمن: 4 خانات سوبر أدمن من متغيرات البيئة فقط، مفيش باسورد في الكود.
+   SUPER_ADMIN_1_EMAIL / SUPER_ADMIN_1_PASSWORD / SUPER_ADMIN_1_NAME ... لحد 4
+   (أو SUPER_ADMIN_EMAIL/PASSWORD/NAME لخانة واحدة).
+   لو الحساب موجود بيترقى لسوبر أدمن ويتفعل من غير ما الباسورد يتغير،
+   إلا لو SUPER_ADMIN_RESET_PASSWORD=1. */
+function bootstrapSuperAdmins() {
+  const slots = [];
+  if (process.env.SUPER_ADMIN_EMAIL) slots.push({ email: process.env.SUPER_ADMIN_EMAIL, password: process.env.SUPER_ADMIN_PASSWORD, name: process.env.SUPER_ADMIN_NAME });
+  for (let i = 1; i <= 4; i++) {
+    const email = process.env[`SUPER_ADMIN_${i}_EMAIL`];
+    if (email) slots.push({ email, password: process.env[`SUPER_ADMIN_${i}_PASSWORD`], name: process.env[`SUPER_ADMIN_${i}_NAME`] });
+  }
+  for (const s of slots) {
+    const email = String(s.email).toLowerCase().trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) { console.error('super-admin bootstrap: إيميل مش مظبوط، اتخطى'); continue; }
+    const existing = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    if (!existing) {
+      if (!s.password || String(s.password).length < 8) { console.error(`super-admin bootstrap: ${email} محتاج باسورد 8+ في البيئة، اتخطى`); continue; }
+      const id = Number(db.prepare("INSERT INTO users(role, full_name, email, password_hash, avatar, is_active) VALUES ('super_admin',?,?,?,?,1)")
+        .run(String(s.name || 'سوبر أدمن').trim(), email, D.hashPassword(String(s.password)), '🛡️').lastInsertRowid);
+      db.prepare('INSERT OR IGNORE INTO wallets(user_id) VALUES (?)').run(id);
+      D.audit(db, null, 'super_admin.bootstrap_create', 'user', id, null, { email });
+      console.log(`super-admin bootstrap: اتعمل حساب ${email}`);
+    } else {
+      const reset = process.env.SUPER_ADMIN_RESET_PASSWORD === '1' && s.password && String(s.password).length >= 8;
+      db.prepare("UPDATE users SET role='super_admin', is_active=1" + (reset ? ', password_hash=?' : '') + ' WHERE id=?')
+        .run(...(reset ? [D.hashPassword(String(s.password)), existing.id] : [existing.id]));
+      if (reset) db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(existing.id);
+      D.audit(db, null, 'super_admin.bootstrap_promote', 'user', existing.id, { role: existing.role }, { role: 'super_admin', password_reset: !!reset });
+      console.log(`super-admin bootstrap: ${email} بقى سوبر أدمن`);
+    }
+  }
+}
+
+const STAFF_ROLES = ['super_admin', 'admin', 'assistant'];
+function staffRow(u) {
+  return { id: u.id, name: u.full_name, email: u.email, role: u.role, avatar: u.avatar, is_active: !!u.is_active, created_at: u.created_at, last_seen_at: u.last_seen_at || null };
+}
+route('GET', '/api/super-admins', async (ctx) => {
+  const me = requireSuperAdmin(ctx);
+  const staff = db.prepare(`SELECT * FROM users WHERE role IN ('super_admin','admin','assistant') ORDER BY CASE role WHEN 'super_admin' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, id`).all().map(staffRow);
+  const audit = db.prepare(`SELECT a.*, u.full_name AS actor_name FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
+    WHERE a.action LIKE 'super_admin.%' OR a.action LIKE 'staff.%' ORDER BY a.id DESC LIMIT 50`).all();
+  json(ctx.res, 200, { me: me.id, staff, superCount: staff.filter(s => s.role === 'super_admin').length,
+    activeSuperCount: activeSuperCount(), maxSuperSlots: 4, audit });
+});
+route('POST', '/api/super-admins', async (ctx) => {
+  const me = requireSuperAdmin(ctx);
+  const { name, email, password, role } = ctx.body || {};
+  const r = STAFF_ROLES.includes(role) ? role : 'admin';
+  if (!name || String(name).trim().length < 3) throw new D.AppError('اكتب الاسم كامل', 400);
+  if (!email || !/^\S+@\S+\.\S+$/.test(String(email))) throw new D.AppError('الإيميل مش مظبوط', 400);
+  if (!password || String(password).length < 8) throw new D.AppError('كلمة السر لازم 8 حروف على الأقل', 400);
+  if (r === 'super_admin' && db.prepare("SELECT COUNT(*) c FROM users WHERE role='super_admin'").get().c >= 4)
+    throw new D.AppError('وصلت لحد 4 حسابات سوبر أدمن. وقّف أو احذف واحد الأول.', 400, 'super_limit');
+  const em = String(email).toLowerCase().trim();
+  if (db.prepare('SELECT id FROM users WHERE email = ?').get(em)) throw new D.AppError('الإيميل متسجل قبل كده', 400, 'email_taken');
+  const id = Number(db.prepare('INSERT INTO users(role, full_name, email, password_hash, avatar, is_active) VALUES (?,?,?,?,?,1)')
+    .run(r, String(name).trim(), em, D.hashPassword(String(password)), r === 'super_admin' ? '🛡️' : '🧑‍🏫').lastInsertRowid);
+  db.prepare('INSERT OR IGNORE INTO wallets(user_id) VALUES (?)').run(id);
+  D.audit(db, me.id, 'staff.create', 'user', id, null, { email: em, role: r });
+  json(ctx.res, 200, { ok: true, id, role: r });
+});
+function staffTarget(ctx) {
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(ctx.params.id);
+  if (!u || !STAFF_ROLES.includes(u.role)) throw new D.AppError('الحساب مش موجود', 404);
+  return u;
+}
+function guardLastSuper(u, action) {
+  if (u.role === 'super_admin' && u.is_active && activeSuperCount() <= 1)
+    throw new D.AppError(`مينفعش ${action} آخر سوبر أدمن شغال. فعّل سوبر أدمن تاني الأول.`, 400, 'last_super_admin');
+}
+route('POST', '/api/super-admins/:id/role', async (ctx) => {
+  const me = requireSuperAdmin(ctx);
+  const u = staffTarget(ctx);
+  const role = ctx.body && ctx.body.role;
+  if (!STAFF_ROLES.includes(role)) throw new D.AppError('صلاحية مش مظبوطة', 400);
+  if (u.id === me.id) throw new D.AppError('مينفعش تغير صلاحية نفسك', 400, 'self_role');
+  if (role !== 'super_admin') guardLastSuper(u, 'تنزّل صلاحية');
+  if (role === 'super_admin' && u.role !== 'super_admin' &&
+      db.prepare("SELECT COUNT(*) c FROM users WHERE role='super_admin'").get().c >= 4)
+    throw new D.AppError('وصلت لحد 4 حسابات سوبر أدمن', 400, 'super_limit');
+  db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, u.id);
+  db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(u.id);
+  D.audit(db, me.id, 'staff.role', 'user', u.id, { role: u.role }, { role });
+  json(ctx.res, 200, { ok: true, role });
+});
+route('POST', '/api/super-admins/:id/toggle', async (ctx) => {
+  const me = requireSuperAdmin(ctx);
+  const u = staffTarget(ctx);
+  if (u.id === me.id) throw new D.AppError('مينفعش توقف نفسك', 400, 'self_toggle');
+  if (u.is_active) guardLastSuper(u, 'توقف');
+  const next = u.is_active ? 0 : 1;
+  db.prepare('UPDATE users SET is_active = ? WHERE id = ?').run(next, u.id);
+  if (!next) db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(u.id);
+  D.audit(db, me.id, next ? 'staff.activate' : 'staff.deactivate', 'user', u.id, { is_active: u.is_active }, { is_active: next });
+  json(ctx.res, 200, { ok: true, is_active: !!next });
+});
+route('POST', '/api/super-admins/:id/reset-password', async (ctx) => {
+  const me = requireSuperAdmin(ctx);
+  const u = staffTarget(ctx);
+  const pw = ctx.body && ctx.body.password;
+  if (!pw || String(pw).length < 8) throw new D.AppError('كلمة السر الجديدة لازم 8 حروف على الأقل', 400);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(D.hashPassword(String(pw)), u.id);
+  db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(u.id);
+  D.audit(db, me.id, 'staff.reset_password', 'user', u.id, null, null);
+  json(ctx.res, 200, { ok: true, message: 'اتغيرت كلمة السر واتقفلت كل جلساته' });
+});
+route('DELETE', '/api/super-admins/:id', async (ctx) => {
+  const me = requireSuperAdmin(ctx);
+  const u = staffTarget(ctx);
+  if (u.id === me.id) throw new D.AppError('مينفعش تحذف نفسك', 400, 'self_delete');
+  guardLastSuper(u, 'تحذف');
+  /* حذف آمن: إيقاف + إلغاء صلاحية + تحرير الإيميل + قفل الجلسات (البيانات التاريخية بتفضل للسجل) */
+  db.prepare("UPDATE users SET is_active=0, role='disabled', email = email || '.deleted.' || id WHERE id = ?").run(u.id);
+  db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(u.id);
+  D.audit(db, me.id, 'staff.delete', 'user', u.id, { email: u.email, role: u.role }, { role: 'disabled' });
+  json(ctx.res, 200, { ok: true, message: 'اتحذف الحساب واتقفلت جلساته' });
+});
+
+/* ---------- v23: كتالوجات ---------- */
+const V23_BADGES = [
+  { code: 'first_steps', emoji: '🐣', name: 'أول خطوة', desc: 'اجمع 10 نقاط', stat: 'points', target: 10 },
+  { code: 'python_star', emoji: '⭐', name: 'نجم بايثون', desc: 'اجمع 100 نقطة', stat: 'points', target: 100 },
+  { code: 'python_legend', emoji: '👑', name: 'أسطورة بايثون', desc: 'اجمع 300 نقطة', stat: 'points', target: 300 },
+  { code: 'card_collector', emoji: '🃏', name: 'جامع كروت', desc: 'املك 5 كروت', stat: 'cards', target: 5 },
+  { code: 'match_winner', emoji: '🏆', name: 'كسبان ماتشات', desc: 'اكسب 3 ماتشات', stat: 'matchWins', target: 3 },
+  { code: 'homework_hero', emoji: '📚', name: 'بطل الواجب', desc: 'سلّم 3 واجبات', stat: 'submissions', target: 3 },
+  { code: 'reader', emoji: '📖', name: 'قارئ الملخصات', desc: 'اقرأ 3 ملخصات حصص', stat: 'summaries', target: 3 },
+  { code: 'streak_3', emoji: '🔥', name: 'سلسلة 3 أيام', desc: 'ادخل 3 أيام ورا بعض', stat: 'streak', target: 3 },
+  { code: 'streak_7', emoji: '🌋', name: 'سلسلة أسبوع', desc: 'ادخل 7 أيام ورا بعض', stat: 'streak', target: 7 },
+  { code: 'coder', emoji: '💻', name: 'مبرمج صغير', desc: 'خلّص 3 تحديات ملعب الكود', stat: 'playground', target: 3 },
+  { code: 'friend_champ', emoji: '🤝', name: 'بطل الأصدقاء', desc: 'اكسب تحدي صديق', stat: 'friendWins', target: 1 },
+];
+const V23_SHOP = [
+  { code: 'av_snake', emoji: '🐍', name: 'أفاتار الثعبان', price: 50, kind: 'avatar' },
+  { code: 'av_rocket', emoji: '🚀', name: 'أفاتار الصاروخ', price: 80, kind: 'avatar' },
+  { code: 'av_robot', emoji: '🤖', name: 'أفاتار الروبوت', price: 120, kind: 'avatar' },
+  { code: 'av_dragon', emoji: '🐲', name: 'أفاتار التنين', price: 200, kind: 'avatar' },
+  { code: 'av_crown', emoji: '👑', name: 'أفاتار الملك', price: 350, kind: 'avatar' },
+  { code: 'title_coder', emoji: '💻', name: 'لقب: مبرمج الدوري', price: 100, kind: 'title' },
+  { code: 'title_star', emoji: '🌟', name: 'لقب: نجم الأسبوع', price: 180, kind: 'title' },
+  { code: 'frame_gold', emoji: '🖼️', name: 'إطار ذهبي للكارت', price: 250, kind: 'frame' },
+];
+const V23_PLAYGROUND = [
+  { code: 'hello', title: 'قول أهلًا', desc: 'اطبع: أهلا بايثون', starter: '# اكتب كودك هنا\nprint("...")', expected: 'أهلا بايثون', points: 5, coins: 20 },
+  { code: 'sum', title: 'اجمع رقمين', desc: 'اطبع ناتج 7 + 8', starter: 'a = 7\nb = 8\nprint(a + b)', expected: '15', points: 5, coins: 20 },
+  { code: 'loop', title: 'عد من 1 لـ 5', desc: 'اطبع الأرقام من 1 إلى 5 كل رقم في سطر', starter: 'for i in range(1, 6):\n    print(i)', expected: '1\n2\n3\n4\n5', points: 10, coins: 30 },
+  { code: 'stars', title: 'مثلث نجوم', desc: 'اطبع سطور: * ثم ** ثم ***', starter: 'for i in range(1, 4):\n    print("*" * i)', expected: '*\n**\n***', points: 10, coins: 30 },
+  { code: 'even', title: 'زوجي ولا فردي؟', desc: 'لو الرقم 10 زوجي اطبع: زوجي', starter: 'n = 10\nif n % 2 == 0:\n    print("زوجي")\nelse:\n    print("فردي")', expected: 'زوجي', points: 10, coins: 40 },
+  { code: 'list_sum', title: 'مجموع قائمة', desc: 'اطبع مجموع [10, 20, 30]', starter: 'nums = [10, 20, 30]\nprint(sum(nums))', expected: '60', points: 15, coins: 50 },
+];
+function v23Day(offset = 0) { return new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10); }
+function v23Streak(userId) {
+  const days = new Set(db.prepare('SELECT day FROM daily_activity WHERE user_id = ?').all(userId).map(r => r.day));
+  let streak = 0, offset = days.has(v23Day(0)) ? 0 : -1;
+  while (days.has(v23Day(offset))) { streak++; offset--; }
+  return streak;
+}
+function v23Stats(userId) {
+  const one = (sql) => db.prepare(sql).get(userId).c;
+  return {
+    points: D.pointsOf(db, userId),
+    cards: one('SELECT COUNT(*) c FROM card_instances WHERE owner_id = ?'),
+    matchWins: one('SELECT COUNT(*) c FROM matches WHERE winner_id = ?'),
+    submissions: one('SELECT COUNT(*) c FROM submissions WHERE student_id = ?'),
+    summaries: one('SELECT COUNT(*) c FROM session_progress WHERE user_id = ? AND summary_read_at IS NOT NULL'),
+    streak: v23Streak(userId),
+    playground: one('SELECT COUNT(*) c FROM playground_progress WHERE user_id = ?'),
+    friendWins: one('SELECT COUNT(*) c FROM friend_challenges WHERE winner_id = ?'),
+  };
+}
+function v23SyncBadges(userId) {
+  const stats = v23Stats(userId), fresh = [];
+  for (const b of V23_BADGES) {
+    if ((stats[b.stat] || 0) >= b.target) {
+      const r = db.prepare('INSERT OR IGNORE INTO user_badges(user_id, badge_code) VALUES (?,?)').run(userId, b.code);
+      if (r.changes) { fresh.push(b); D.notify(db, userId, 'badge', `شارة جديدة ${b.emoji}`, `كسبت شارة «${b.name}»`, '#home'); }
+    }
+  }
+  return fresh;
+}
+function v23Badges(userId) {
+  v23SyncBadges(userId);
+  const stats = v23Stats(userId);
+  const earned = new Map(db.prepare('SELECT badge_code, earned_at FROM user_badges WHERE user_id = ?').all(userId).map(r => [r.badge_code, r.earned_at]));
+  return V23_BADGES.map(b => ({ ...b, progress: Math.min(stats[b.stat] || 0, b.target), earned: earned.has(b.code), earned_at: earned.get(b.code) || null }));
+}
+function v23Event(userId) {
+  const month = v23Day(0).slice(0, 7);
+  const row = db.prepare(`SELECT COALESCE(SUM(delta),0) p FROM point_events WHERE student_id = ? AND strftime('%Y-%m', created_at) = ?`).get(userId, month);
+  const claimed = !!db.prepare('SELECT 1 FROM v23_event_claims WHERE user_id = ? AND month = ?').get(userId, month);
+  return { month, title: '🎉 حدث الشهر', desc: 'اجمع 100 نقطة الشهر ده واكسب 200 كوين', progress: Math.max(0, row.p), target: 100, rewardCoins: 200, claimed, claimable: row.p >= 100 && !claimed };
+}
+route('GET', '/api/v23/hub', async (ctx) => {
+  const u = requireUser(ctx);
+  const owned = new Map(db.prepare('SELECT item_code, equipped FROM user_items WHERE user_id = ?').all(u.id).map(r => [r.item_code, !!r.equipped]));
+  const done = new Set(db.prepare('SELECT challenge_code FROM playground_progress WHERE user_id = ?').all(u.id).map(r => r.challenge_code));
+  const cert = db.prepare('SELECT code, issued_at FROM v23_certificates WHERE user_id = ?').get(u.id);
+  const points = D.pointsOf(db, u.id);
+  json(ctx.res, 200, {
+    user: { id: u.id, name: u.full_name, avatar: u.avatar, role: u.role, points, coins: D.walletRow(db, u.id).coins_balance },
+    streak: v23Streak(u.id),
+    checkedInToday: !!db.prepare('SELECT 1 FROM daily_activity WHERE user_id = ? AND day = ?').get(u.id, v23Day(0)),
+    badges: v23Badges(u.id),
+    shop: V23_SHOP.map(i => ({ ...i, owned: owned.has(i.code), equipped: !!owned.get(i.code) })),
+    playground: V23_PLAYGROUND.map(c => ({ code: c.code, title: c.title, desc: c.desc, starter: c.starter, points: c.points, coins: c.coins, done: done.has(c.code) })),
+    event: v23Event(u.id),
+    certificate: { eligible: points >= 50, needed: 50, points, code: cert ? cert.code : null, issued_at: cert ? cert.issued_at : null },
+  });
+});
+route('POST', '/api/v23/checkin', async (ctx) => {
+  const u = requireUser(ctx);
+  const r = db.prepare('INSERT OR IGNORE INTO daily_activity(user_id, day) VALUES (?,?)').run(u.id, v23Day(0));
+  const streak = v23Streak(u.id);
+  let reward = 0;
+  if (r.changes) {
+    reward = 20 + 5 * Math.min(streak, 7);
+    D.walletMove(db, u.id, reward, 'daily_checkin', 'daily_activity', null, `مكافأة دخول يومي — سلسلة ${streak} يوم`);
+  }
+  const fresh = v23SyncBadges(u.id);
+  json(ctx.res, 200, { ok: true, already: !r.changes, streak, reward, coins: D.walletRow(db, u.id).coins_balance, newBadges: fresh });
+});
+route('POST', '/api/v23/shop/buy', async (ctx) => {
+  const u = requireUser(ctx);
+  const item = V23_SHOP.find(i => i.code === (ctx.body && ctx.body.item));
+  if (!item) throw new D.AppError('العنصر مش موجود', 404);
+  if (db.prepare('SELECT 1 FROM user_items WHERE user_id = ? AND item_code = ?').get(u.id, item.code))
+    throw new D.AppError('عندك العنصر ده خلاص', 400, 'already_owned');
+  const coins = D.walletMove(db, u.id, -item.price, 'shop_buy', 'user_items', null, `شراء ${item.name}`);
+  db.prepare('INSERT INTO user_items(user_id, item_code) VALUES (?,?)').run(u.id, item.code);
+  json(ctx.res, 200, { ok: true, item, coins });
+});
+route('POST', '/api/v23/shop/equip', async (ctx) => {
+  const u = requireUser(ctx);
+  const item = V23_SHOP.find(i => i.code === (ctx.body && ctx.body.item));
+  if (!item) throw new D.AppError('العنصر مش موجود', 404);
+  if (!db.prepare('SELECT 1 FROM user_items WHERE user_id = ? AND item_code = ?').get(u.id, item.code))
+    throw new D.AppError('اشتري العنصر الأول', 400, 'not_owned');
+  db.prepare(`UPDATE user_items SET equipped = 0 WHERE user_id = ? AND item_code IN (${V23_SHOP.filter(i => i.kind === item.kind).map(() => '?').join(',')})`)
+    .run(u.id, ...V23_SHOP.filter(i => i.kind === item.kind).map(i => i.code));
+  db.prepare('UPDATE user_items SET equipped = 1 WHERE user_id = ? AND item_code = ?').run(u.id, item.code);
+  if (item.kind === 'avatar') db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(item.emoji, u.id);
+  json(ctx.res, 200, { ok: true, item, avatar: item.kind === 'avatar' ? item.emoji : u.avatar });
+});
+route('POST', '/api/v23/playground/complete', async (ctx) => {
+  const u = requireUser(ctx);
+  const c = V23_PLAYGROUND.find(x => x.code === (ctx.body && ctx.body.challenge));
+  if (!c) throw new D.AppError('التحدي مش موجود', 404);
+  const out = String((ctx.body && ctx.body.output) || '').replace(/\r/g, '').trim();
+  if (out !== c.expected) throw new D.AppError('الناتج لسه مش مظبوط، جرّب تاني 💪', 400, 'wrong_output');
+  const r = db.prepare('INSERT OR IGNORE INTO playground_progress(user_id, challenge_code) VALUES (?,?)').run(u.id, c.code);
+  let points = 0, coins = 0;
+  if (r.changes) {
+    D.addPoints(db, u.id, null, 'playground.complete', c.points, `خلّص تحدي ملعب الكود: ${c.title}`, { uniqKey: `playground:${u.id}:${c.code}` });
+    coins = c.coins; points = c.points;
+    D.walletMove(db, u.id, coins, 'playground_reward', 'playground_progress', null, `مكافأة تحدي ${c.title}`);
+  }
+  const fresh = v23SyncBadges(u.id);
+  json(ctx.res, 200, { ok: true, already: !r.changes, points, coins, newBadges: fresh });
+});
+route('POST', '/api/v23/event/claim', async (ctx) => {
+  const u = requireUser(ctx);
+  const ev = v23Event(u.id);
+  if (!ev.claimable) throw new D.AppError(ev.claimed ? 'استلمت جايزة الحدث خلاص' : 'لسه ما كملتش 100 نقطة الشهر ده', 400, 'event_not_ready');
+  db.prepare('INSERT INTO v23_event_claims(user_id, month) VALUES (?,?)').run(u.id, ev.month);
+  const coins = D.walletMove(db, u.id, ev.rewardCoins, 'event_reward', 'v23_event_claims', null, 'جايزة حدث الشهر');
+  json(ctx.res, 200, { ok: true, reward: ev.rewardCoins, coins });
+});
+route('POST', '/api/v23/certificate', async (ctx) => {
+  const u = requireUser(ctx);
+  const points = D.pointsOf(db, u.id);
+  if (points < 50) throw new D.AppError(`الشهادة بتفتح عند 50 نقطة، أنت عندك ${points}`, 400, 'certificate_locked');
+  let cert = db.prepare('SELECT * FROM v23_certificates WHERE user_id = ?').get(u.id);
+  if (!cert) {
+    const code = 'PPL-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+    db.prepare('INSERT INTO v23_certificates(user_id, code) VALUES (?,?)').run(u.id, code);
+    cert = db.prepare('SELECT * FROM v23_certificates WHERE user_id = ?').get(u.id);
+  }
+  json(ctx.res, 200, { ok: true, name: u.full_name, points, code: cert.code, issued_at: cert.issued_at });
+});
+/* تحدي صديق بكود: نفس 5 أسئلة، النتيجة تتحسب في السيرفر */
+function friendQuestions(ids) {
+  return ids.map(id => {
+    const q = db.prepare('SELECT id, text, options, difficulty FROM questions WHERE id = ?').get(id);
+    return q ? { id: q.id, text: q.text, options: JSON.parse(q.options), difficulty: q.difficulty } : null;
+  }).filter(Boolean);
+}
+function friendState(row, viewerId) {
+  const creator = db.prepare('SELECT full_name, avatar FROM users WHERE id = ?').get(row.creator_id);
+  const opponent = row.opponent_id ? db.prepare('SELECT full_name, avatar FROM users WHERE id = ?').get(row.opponent_id) : null;
+  return { code: row.code, status: row.status, creator, opponent,
+    creatorScore: row.creator_score, opponentScore: row.opponent_score,
+    winnerId: row.winner_id, isCreator: row.creator_id === viewerId, isOpponent: row.opponent_id === viewerId,
+    questions: friendQuestions(JSON.parse(row.question_ids)) };
+}
+route('POST', '/api/v23/friends/challenge', async (ctx) => {
+  const u = requireUser(ctx);
+  const qs = db.prepare('SELECT id FROM questions ORDER BY RANDOM() LIMIT 5').all();
+  if (qs.length < 5) throw new D.AppError('مفيش أسئلة كفاية دلوقتي', 400);
+  let code;
+  do { code = crypto.randomBytes(3).toString('hex').toUpperCase(); }
+  while (db.prepare('SELECT 1 FROM friend_challenges WHERE code = ?').get(code));
+  db.prepare('INSERT INTO friend_challenges(code, creator_id, question_ids) VALUES (?,?,?)')
+    .run(code, u.id, JSON.stringify(qs.map(q => q.id)));
+  const row = db.prepare('SELECT * FROM friend_challenges WHERE code = ?').get(code);
+  json(ctx.res, 200, { ok: true, challenge: friendState(row, u.id) });
+});
+route('POST', '/api/v23/friends/join', async (ctx) => {
+  const u = requireUser(ctx);
+  const code = String((ctx.body && ctx.body.code) || '').trim().toUpperCase();
+  const row = db.prepare('SELECT * FROM friend_challenges WHERE code = ?').get(code);
+  if (!row) throw new D.AppError('كود التحدي مش مظبوط', 404, 'bad_code');
+  if (row.creator_id === u.id) throw new D.AppError('ده التحدي بتاعك، ابعت الكود لصاحبك', 400, 'own_challenge');
+  if (row.opponent_id && row.opponent_id !== u.id) throw new D.AppError('التحدي ده دخله حد خلاص', 400, 'challenge_full');
+  if (!row.opponent_id) {
+    db.prepare("UPDATE friend_challenges SET opponent_id = ?, status = 'playing' WHERE id = ?").run(u.id, row.id);
+    D.notify(db, row.creator_id, 'friend', 'صاحبك دخل التحدي 🤝', `${u.full_name} دخل تحدي ${code}`, '#home');
+  }
+  json(ctx.res, 200, { ok: true, challenge: friendState(db.prepare('SELECT * FROM friend_challenges WHERE id = ?').get(row.id), u.id) });
+});
+route('GET', '/api/v23/friends/:code', async (ctx) => {
+  const u = requireUser(ctx);
+  const row = db.prepare('SELECT * FROM friend_challenges WHERE code = ?').get(String(ctx.params.code).toUpperCase());
+  if (!row) throw new D.AppError('التحدي مش موجود', 404);
+  json(ctx.res, 200, { challenge: friendState(row, u.id) });
+});
+route('POST', '/api/v23/friends/:code/answer', async (ctx) => {
+  const u = requireUser(ctx);
+  const row = db.prepare('SELECT * FROM friend_challenges WHERE code = ?').get(String(ctx.params.code).toUpperCase());
+  if (!row) throw new D.AppError('التحدي مش موجود', 404);
+  const isCreator = row.creator_id === u.id, isOpponent = row.opponent_id === u.id;
+  if (!isCreator && !isOpponent) throw new D.AppError('ادخل التحدي بالكود الأول', 403);
+  if ((isCreator && row.creator_score != null) || (isOpponent && row.opponent_score != null))
+    throw new D.AppError('جاوبت خلاص، استنى صاحبك', 400, 'already_answered');
+  const answers = Array.isArray(ctx.body && ctx.body.answers) ? ctx.body.answers : [];
+  const ids = JSON.parse(row.question_ids);
+  let score = 0;
+  ids.forEach((id, i) => {
+    const q = db.prepare('SELECT correct_index FROM questions WHERE id = ?').get(id);
+    if (q && Number(answers[i]) === q.correct_index) score++;
+  });
+  db.prepare(`UPDATE friend_challenges SET ${isCreator ? 'creator_score' : 'opponent_score'} = ? WHERE id = ?`).run(score, row.id);
+  let fresh = db.prepare('SELECT * FROM friend_challenges WHERE id = ?').get(row.id);
+  if (fresh.creator_score != null && fresh.opponent_score != null && fresh.status !== 'finished') {
+    const winner = fresh.creator_score === fresh.opponent_score ? null
+      : (fresh.creator_score > fresh.opponent_score ? fresh.creator_id : fresh.opponent_id);
+    db.prepare("UPDATE friend_challenges SET status='finished', winner_id=?, finished_at=? WHERE id=?").run(winner, sqlNow(), fresh.id);
+    if (winner) {
+      D.walletMove(db, winner, 100, 'friend_challenge_win', 'friend_challenges', fresh.id, 'كسبت تحدي صديق');
+      D.addPoints(db, winner, null, 'friend.win', 10, 'كسبت تحدي صديق', { uniqKey: `friend:${fresh.id}` });
+      v23SyncBadges(winner);
+    }
+    [fresh.creator_id, fresh.opponent_id].forEach(id => id && D.notify(db, id, 'friend', 'نتيجة تحدي الصديق 🤝',
+      winner ? (winner === id ? 'كسبت التحدي +100 كوين 🎉' : 'خيرها في غيرها 💪') : 'تعادل! ⚖️', '#home'));
+    fresh = db.prepare('SELECT * FROM friend_challenges WHERE id = ?').get(row.id);
+  }
+  json(ctx.res, 200, { ok: true, score, challenge: friendState(fresh, u.id) });
+});
+
+/* ---------- v24: دوري أسبوعي + كلانات + سريع + خريطة + شرح + هدايا + شرف ---------- */
+function v24Sql(d) { return d.toISOString().replace('T', ' ').slice(0, 19); }
+function v24WeekRange(offsetWeeks = 0) {
+  const now = new Date(); const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const dow = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - dow + offsetWeeks * 7);
+  const end = new Date(d.getTime() + 7 * 86400000);
+  return { key: d.toISOString().slice(0, 10), start: v24Sql(d), end: v24Sql(end), endsAt: end.toISOString() };
+}
+function v24MonthRange(offsetMonths = 0) {
+  const now = new Date(); const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offsetMonths, 1));
+  const end = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+  return { key: d.toISOString().slice(0, 7), start: v24Sql(d), end: v24Sql(end), endsAt: end.toISOString() };
+}
+function v24PeriodRows(range) {
+  const rows = db.prepare(`SELECT u.id, u.full_name AS name, u.avatar,
+      COALESCE(SUM(CASE WHEN p.created_at >= ? AND p.created_at < ? THEN p.delta ELSE 0 END),0) AS points
+    FROM users u LEFT JOIN point_events p ON p.student_id = u.id
+    WHERE u.role = 'student' AND u.is_active = 1 GROUP BY u.id ORDER BY points DESC, u.id ASC`).all(range.start, range.end);
+  return rows.map((r, i) => ({ ...r, points: Math.max(0, r.points), position: i + 1 }));
+}
+function v24PeriodState(userId, type, rewards) {
+  const curRange = type === 'week' ? v24WeekRange(0) : v24MonthRange(0);
+  const prevRange = type === 'week' ? v24WeekRange(-1) : v24MonthRange(-1);
+  const current = v24PeriodRows(curRange), previous = v24PeriodRows(prevRange);
+  const meCur = current.find(r => r.id === userId) || null;
+  const mePrev = previous.find(r => r.id === userId) || null;
+  const claimed = !!db.prepare('SELECT 1 FROM period_reward_claims WHERE user_id=? AND period_type=? AND period_key=?').get(userId, type, prevRange.key);
+  const reward = mePrev && mePrev.position <= rewards.length && mePrev.points > 0 ? rewards[mePrev.position - 1] : 0;
+  return {
+    key: curRange.key, endsAt: curRange.endsAt, rewards,
+    top: current.slice(0, 10), me: meCur,
+    previous: { key: prevRange.key, top: previous.slice(0, 5), me: mePrev, reward, claimed, claimable: reward > 0 && !claimed }
+  };
+}
+function v24ClanState(userId) {
+  const mineRow = db.prepare(`SELECT c.*, cm.role AS my_role FROM clan_members cm JOIN clans c ON c.id=cm.clan_id WHERE cm.user_id=?`).get(userId);
+  const clanRows = db.prepare(`SELECT c.*, COUNT(cm.user_id) AS members,
+      COALESCE(SUM((SELECT COALESCE(SUM(delta),0) FROM point_events WHERE student_id=cm.user_id)),0) AS points
+    FROM clans c LEFT JOIN clan_members cm ON cm.clan_id=c.id GROUP BY c.id ORDER BY points DESC, members DESC LIMIT 20`).all();
+  let mine = null;
+  if (mineRow) {
+    const members = db.prepare(`SELECT u.id, u.full_name AS name, u.avatar, cm.role,
+        COALESCE((SELECT SUM(delta) FROM point_events WHERE student_id=u.id),0) AS points
+      FROM clan_members cm JOIN users u ON u.id=cm.user_id WHERE cm.clan_id=? ORDER BY points DESC`).all(mineRow.id)
+      .map(m => ({ ...m, points: Math.max(0, m.points) }));
+    mine = { ...mineRow, members, points: members.reduce((a, m) => a + m.points, 0) };
+  }
+  return { mine, top: clanRows.map(c => ({ id: c.id, name: c.name, emoji: c.emoji, members: c.members, points: Math.max(0, c.points), isMine: !!mine && mine.id === c.id })) };
+}
+const V24_GIFTS = [
+  { code: 'coins_300', emoji: '🪙', name: '300 كوين', desc: 'تتحول لنقاطك لكوينز على طول', cost: 100, kind: 'coins', amount: 300 },
+  { code: 'coins_800', emoji: '💰', name: '800 كوين', desc: 'باقة كوينز أكبر', cost: 220, kind: 'coins', amount: 800 },
+  { code: 'gift_frame', emoji: '🖼️', name: 'إطار ذهبي', desc: 'إطار ذهبي لكارت اللاعب', cost: 180, kind: 'item', item: 'frame_gold' },
+  { code: 'gift_title', emoji: '🌟', name: 'لقب نجم الأسبوع', desc: 'لقب مميز في حسابك', cost: 250, kind: 'item', item: 'title_star' },
+  { code: 'mystery_card', emoji: '🎁', name: 'كارت مفاجأة', desc: 'كارت عشوائي من كروت الدوري', cost: 350, kind: 'card' },
+  { code: 'coins_2000', emoji: '👑', name: '2000 كوين', desc: 'جايزة الكبار داخل اللعبة', cost: 500, kind: 'coins', amount: 2000 },
+];
+function v24Explain(q, answerIndex) {
+  const opts = JSON.parse(q.options); const correct = opts[q.correct_index];
+  const text = `${q.text} ${q.category || ''}`.toLowerCase();
+  let why = 'راجع خطوات الحل واحدة واحدة، وجرّب مثال صغير بنفس الفكرة قبل ما تجاوب.';
+  if (/print|اطبع|ناتج/.test(text)) why = 'امشِ على الكود سطر سطر واكتب قيمة كل متغير، وافتكر إن العمليات بتتنفذ بترتيب الأقواس ثم الضرب والقسمة ثم الجمع والطرح.';
+  else if (/for|range|تكرار|حلقة/.test(text)) why = 'حلقة for بتكرر نفس الخطوات، وrange بتقف قبل الرقم الأخير. عدّ القيم اللي هتطلع واحدة واحدة.';
+  else if (/if|else|شرط|مقارنة|==|>|</.test(text)) why = 'في الشروط بنسأل: الكلام ده صح ولا غلط؟ علامة == للمقارنة، وعلامة = واحدة لتخزين قيمة في متغير.';
+  else if (/list|قائمة|\[|len|index/.test(text)) why = 'القوائم بتبدأ العد من صفر، وlen بترجع عدد العناصر. آخر عنصر مكانه len ناقص واحد، أو ‎-1.';
+  else if (/string|نص|str|\"|'/.test(text)) why = 'النصوص بتتجمع بعلامة +، وضرب النص في رقم بيكرره. راجع علامات التنصيص كويس.';
+  else if (/variable|متغير|نوع|type|int|float|bool/.test(text)) why = 'حدد نوع القيمة الأول: رقم صحيح int، رقم عشري float، نص str، وصح/غلط bool. النوع بيغير نتيجة العمليات.';
+  else if (/function|def|دالة|return/.test(text)) why = 'الدالة بتاخد مدخلات وتنفذ خطوات، وreturn هي القيمة اللي بترجع للي ناداها.';
+  return {
+    correct: Number(answerIndex) === q.correct_index,
+    correctIndex: q.correct_index, correctAnswer: correct,
+    yourAnswer: opts[Number(answerIndex)] ?? null,
+    explanation: `الإجابة الصح: ${correct}. ${why}`,
+    tip: 'جرّب نفس الفكرة في ملعب كود بايثون من «مميزاتي» عشان تثبت.'
+  };
+}
+function v24CourseMap(userId) {
+  const sessions = db.prepare('SELECT * FROM class_sessions ORDER BY session_no ASC').all();
+  return sessions.map(s => {
+    const lock = lockInfo(userId, s); const pr = progressRow(userId, s.id);
+    const hwTotal = db.prepare("SELECT COUNT(*) c FROM assignments WHERE session_id=? AND type='homework'").get(s.id).c;
+    const hwDone = db.prepare(`SELECT COUNT(*) c FROM submissions sub JOIN assignments a ON a.id=sub.assignment_id
+      WHERE a.session_id=? AND sub.student_id=?`).get(s.id, userId).c;
+    const qTotal = db.prepare("SELECT COUNT(*) c FROM questions WHERE session_id=? AND mode='normal'").get(s.id).c;
+    const steps = [
+      { key: 'summary', label: 'الملخص', done: !!pr.summary_read_at },
+      { key: 'homework', label: 'الواجب', done: hwTotal === 0 || hwDone >= hwTotal },
+      { key: 'quiz', label: 'الأسئلة', done: qTotal === 0 || !!pr.quiz_done_at },
+    ];
+    const doneCount = steps.filter(x => x.done).length;
+    return { id: s.id, session_no: s.session_no, title: s.title, starts_at: s.starts_at,
+      locked: lock.locked, steps, progress: Math.round(doneCount / steps.length * 100),
+      status: lock.locked ? 'locked' : doneCount === steps.length ? 'done' : doneCount ? 'doing' : 'open' };
+  });
+}
+route('GET', '/api/v24/hub', async (ctx) => {
+  const u = requireUser(ctx);
+  const notifications = db.prepare('SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 30').all(u.id);
+  const assignments = db.prepare(`SELECT a.id, a.title, a.type, a.opens_at, a.closes_at, s.title AS session_title
+    FROM assignments a LEFT JOIN class_sessions s ON s.id=a.session_id
+    WHERE NOT EXISTS
+      (SELECT 1 FROM submissions sub WHERE sub.assignment_id=a.id AND sub.student_id=?)
+    ORDER BY a.closes_at ASC LIMIT 12`).all(u.id);
+  json(ctx.res, 200, {
+    user: { id: u.id, name: u.full_name, avatar: u.avatar, points: D.pointsOf(db, u.id), coins: D.walletRow(db, u.id).coins_balance },
+    weekly: v24PeriodState(u.id, 'week', [500, 300, 200, 100, 100]),
+    monthly: v24PeriodState(u.id, 'month', [1000, 700, 500, 300, 300]),
+    clans: v24ClanState(u.id),
+    courseMap: v24CourseMap(u.id),
+    gifts: V24_GIFTS,
+    giftHistory: db.prepare('SELECT item_code, points_cost, reward_label, status, created_at FROM gift_redemptions WHERE user_id=? ORDER BY id DESC LIMIT 10').all(u.id),
+    notifications, unread: notifications.filter(n => !n.is_read).length,
+    assignments,
+  });
+});
+route('POST', '/api/v24/period/claim', async (ctx) => {
+  const u = requireUser(ctx);
+  const type = ctx.body && ctx.body.type === 'month' ? 'month' : 'week';
+  const rewards = type === 'month' ? [1000, 700, 500, 300, 300] : [500, 300, 200, 100, 100];
+  const state = v24PeriodState(u.id, type, rewards);
+  if (!state.previous.claimable) throw new D.AppError(state.previous.claimed ? 'استلمت جايزة الفترة اللي فاتت خلاص' : 'مفيش جايزة مستنياك من الفترة اللي فاتت', 400, 'no_period_reward');
+  const out = withTx(() => {
+    db.prepare('INSERT INTO period_reward_claims(user_id, period_type, period_key, rank_no, coins) VALUES (?,?,?,?,?)')
+      .run(u.id, type, state.previous.key, state.previous.me.position, state.previous.reward);
+    const coins = D.walletMove(db, u.id, state.previous.reward, type === 'month' ? 'monthly_hall_reward' : 'weekly_league_reward', 'period', null,
+      type === 'month' ? 'جايزة لوحة شرف الشهر' : 'جايزة الدوري الأسبوعي');
+    D.notify(db, u.id, 'reward', type === 'month' ? 'جايزة لوحة الشرف 🏆' : 'جايزة الدوري الأسبوعي 🏆',
+      `+${state.previous.reward} كوين عشان مركزك ${state.previous.me.position}`, '#home');
+    return coins;
+  });
+  json(ctx.res, 200, { ok: true, type, rank: state.previous.me.position, reward: state.previous.reward, coins: out });
+});
+route('POST', '/api/v24/clans/create', async (ctx) => {
+  const u = requireUser(ctx);
+  if (db.prepare('SELECT 1 FROM clan_members WHERE user_id=?').get(u.id)) throw new D.AppError('أنت في كلان خلاص، سيبه الأول لو عايز تعمل واحد جديد', 400, 'already_in_clan');
+  const name = String((ctx.body && ctx.body.name) || '').trim().slice(0, 40);
+  const emoji = String((ctx.body && ctx.body.emoji) || '🐍').trim().slice(0, 8) || '🐍';
+  if (name.length < 3) throw new D.AppError('اسم الكلان لازم 3 حروف على الأقل', 400);
+  if (db.prepare('SELECT 1 FROM clans WHERE name=?').get(name)) throw new D.AppError('اسم الكلان ده مستخدم، اختار اسم تاني', 400, 'clan_name_taken');
+  let code; do { code = crypto.randomBytes(3).toString('hex').toUpperCase(); }
+  while (db.prepare('SELECT 1 FROM clans WHERE join_code=?').get(code));
+  const clanId = withTx(() => {
+    const id = Number(db.prepare('INSERT INTO clans(name, emoji, join_code, owner_id) VALUES (?,?,?,?)').run(name, emoji, code, u.id).lastInsertRowid);
+    db.prepare("INSERT INTO clan_members(clan_id, user_id, role) VALUES (?,?,'owner')").run(id, u.id);
+    return id;
+  });
+  json(ctx.res, 200, { ok: true, clan: { id: clanId, name, emoji, join_code: code }, clans: v24ClanState(u.id) });
+});
+route('POST', '/api/v24/clans/join', async (ctx) => {
+  const u = requireUser(ctx);
+  if (db.prepare('SELECT 1 FROM clan_members WHERE user_id=?').get(u.id)) throw new D.AppError('أنت في كلان خلاص', 400, 'already_in_clan');
+  const code = String((ctx.body && ctx.body.code) || '').trim().toUpperCase();
+  const clan = db.prepare('SELECT * FROM clans WHERE join_code=?').get(code);
+  if (!clan) throw new D.AppError('كود الكلان مش مظبوط', 404, 'bad_clan_code');
+  const count = db.prepare('SELECT COUNT(*) c FROM clan_members WHERE clan_id=?').get(clan.id).c;
+  if (count >= 30) throw new D.AppError('الكلان ده كمل 30 عضو', 400, 'clan_full');
+  db.prepare("INSERT INTO clan_members(clan_id, user_id, role) VALUES (?,?,'member')").run(clan.id, u.id);
+  D.notify(db, clan.owner_id, 'clan', 'عضو جديد في الكلان 🛡️', `${u.full_name} دخل كلان ${clan.name}`, '#home');
+  json(ctx.res, 200, { ok: true, clans: v24ClanState(u.id) });
+});
+route('POST', '/api/v24/clans/leave', async (ctx) => {
+  const u = requireUser(ctx);
+  const m = db.prepare('SELECT * FROM clan_members WHERE user_id=?').get(u.id);
+  if (!m) throw new D.AppError('مش في كلان أصلًا', 400);
+  withTx(() => {
+    db.prepare('DELETE FROM clan_members WHERE user_id=?').run(u.id);
+    const left = db.prepare('SELECT user_id FROM clan_members WHERE clan_id=? ORDER BY joined_at ASC LIMIT 1').get(m.clan_id);
+    if (!left) db.prepare('DELETE FROM clans WHERE id=?').run(m.clan_id);
+    else if (m.role === 'owner') {
+      db.prepare("UPDATE clan_members SET role='owner' WHERE clan_id=? AND user_id=?").run(m.clan_id, left.user_id);
+      db.prepare('UPDATE clans SET owner_id=? WHERE id=?').run(left.user_id, m.clan_id);
+      D.notify(db, left.user_id, 'clan', 'بقيت قائد الكلان 👑', 'قائد الكلان سابه، وأنت بقيت القائد', '#home');
+    }
+  });
+  json(ctx.res, 200, { ok: true, clans: v24ClanState(u.id) });
+});
+function quickState(row, viewerId) {
+  const creator = db.prepare('SELECT full_name AS name, avatar FROM users WHERE id=?').get(row.creator_id);
+  const opponent = row.opponent_id ? db.prepare('SELECT full_name AS name, avatar FROM users WHERE id=?').get(row.opponent_id) : null;
+  return { code: row.code, status: row.status, creator, opponent,
+    creatorScore: row.creator_score, opponentScore: row.opponent_score,
+    creatorTimeMs: row.creator_time_ms, opponentTimeMs: row.opponent_time_ms,
+    winnerId: row.winner_id, isCreator: row.creator_id === viewerId, isOpponent: row.opponent_id === viewerId,
+    questions: friendQuestions(JSON.parse(row.question_ids)) };
+}
+route('POST', '/api/v24/quick/create', async (ctx) => {
+  const u = requireUser(ctx);
+  const qs = db.prepare('SELECT id FROM questions ORDER BY RANDOM() LIMIT 10').all();
+  if (qs.length < 10) throw new D.AppError('مفيش أسئلة كفاية للمباراة السريعة', 400);
+  let code; do { code = crypto.randomBytes(3).toString('hex').toUpperCase(); }
+  while (db.prepare('SELECT 1 FROM quick_battles WHERE code=?').get(code));
+  db.prepare('INSERT INTO quick_battles(code, creator_id, question_ids) VALUES (?,?,?)').run(code, u.id, JSON.stringify(qs.map(q => q.id)));
+  json(ctx.res, 200, { ok: true, battle: quickState(db.prepare('SELECT * FROM quick_battles WHERE code=?').get(code), u.id) });
+});
+route('POST', '/api/v24/quick/join', async (ctx) => {
+  const u = requireUser(ctx);
+  const code = String((ctx.body && ctx.body.code) || '').trim().toUpperCase();
+  const row = db.prepare('SELECT * FROM quick_battles WHERE code=?').get(code);
+  if (!row) throw new D.AppError('كود المباراة مش مظبوط', 404, 'bad_code');
+  if (row.creator_id === u.id) throw new D.AppError('دي مباراتك، ابعت الكود لصاحبك', 400, 'own_battle');
+  if (row.opponent_id && row.opponent_id !== u.id) throw new D.AppError('المباراة دي دخلها حد خلاص', 400, 'battle_full');
+  if (!row.opponent_id) {
+    db.prepare("UPDATE quick_battles SET opponent_id=?, status='playing' WHERE id=?").run(u.id, row.id);
+    D.notify(db, row.creator_id, 'quick', 'خصمك دخل المباراة السريعة ⚡', `${u.full_name} جاهز يتحداك`, '#home');
+  }
+  json(ctx.res, 200, { ok: true, battle: quickState(db.prepare('SELECT * FROM quick_battles WHERE id=?').get(row.id), u.id) });
+});
+route('POST', '/api/v24/quick/:code/answer', async (ctx) => {
+  const u = requireUser(ctx);
+  const row = db.prepare('SELECT * FROM quick_battles WHERE code=?').get(String(ctx.params.code).toUpperCase());
+  if (!row) throw new D.AppError('المباراة مش موجودة', 404);
+  const isCreator = row.creator_id === u.id, isOpponent = row.opponent_id === u.id;
+  if (!isCreator && !isOpponent) throw new D.AppError('ادخل المباراة بالكود الأول', 403);
+  if ((isCreator && row.creator_score != null) || (isOpponent && row.opponent_score != null))
+    throw new D.AppError('جاوبت خلاص، استنى خصمك', 400, 'already_answered');
+  const answers = Array.isArray(ctx.body && ctx.body.answers) ? ctx.body.answers : [];
+  const timeMs = Math.max(1000, Math.min(600000, Number(ctx.body && ctx.body.timeMs) || 600000));
+  const ids = JSON.parse(row.question_ids); let score = 0; const explanations = [];
+  ids.forEach((id, i) => {
+    const q = db.prepare('SELECT * FROM questions WHERE id=?').get(id);
+    if (!q) return;
+    if (Number(answers[i]) === q.correct_index) score++;
+    else explanations.push({ question: q.text, ...v24Explain(q, answers[i]) });
+  });
+  db.prepare(`UPDATE quick_battles SET ${isCreator ? 'creator_score' : 'opponent_score'}=?,
+    ${isCreator ? 'creator_time_ms' : 'opponent_time_ms'}=? WHERE id=?`).run(score, timeMs, row.id);
+  let fresh = db.prepare('SELECT * FROM quick_battles WHERE id=?').get(row.id);
+  if (fresh.creator_score != null && fresh.opponent_score != null && fresh.status !== 'finished') {
+    let winner = null;
+    if (fresh.creator_score !== fresh.opponent_score) winner = fresh.creator_score > fresh.opponent_score ? fresh.creator_id : fresh.opponent_id;
+    else if (fresh.creator_time_ms !== fresh.opponent_time_ms) winner = fresh.creator_time_ms < fresh.opponent_time_ms ? fresh.creator_id : fresh.opponent_id;
+    withTx(() => {
+      db.prepare("UPDATE quick_battles SET status='finished', winner_id=?, finished_at=? WHERE id=?").run(winner, sqlNow(), fresh.id);
+      if (winner) {
+        D.walletMove(db, winner, 150, 'quick_battle_win', 'quick_battles', fresh.id, 'كسبت مباراة أسئلة سريعة');
+        D.addPoints(db, winner, null, 'quick.win', 15, 'كسبت مباراة أسئلة سريعة', { uniqKey: `quick:${fresh.id}` });
+        const loser = winner === fresh.creator_id ? fresh.opponent_id : fresh.creator_id;
+        if (loser) D.walletMove(db, loser, 25, 'quick_battle_play', 'quick_battles', fresh.id, 'مكافأة لعب مباراة سريعة');
+      }
+      [fresh.creator_id, fresh.opponent_id].forEach(id => id && D.notify(db, id, 'quick', 'نتيجة المباراة السريعة ⚡',
+        winner ? (winner === id ? 'كسبت +150 كوين و+15 نقطة 🎉' : 'خيرها في غيرها +25 كوين 💪') : 'تعادل كامل ⚖️', '#home'));
+    });
+    fresh = db.prepare('SELECT * FROM quick_battles WHERE id=?').get(row.id);
+  }
+  json(ctx.res, 200, { ok: true, score, timeMs, explanations, battle: quickState(fresh, u.id) });
+});
+route('POST', '/api/v24/explain', async (ctx) => {
+  requireUser(ctx);
+  const q = db.prepare('SELECT * FROM questions WHERE id=?').get(Number(ctx.body && ctx.body.questionId));
+  if (!q) throw new D.AppError('السؤال مش موجود', 404);
+  json(ctx.res, 200, { ok: true, question: q.text, ...v24Explain(q, ctx.body && ctx.body.answerIndex) });
+});
+route('POST', '/api/v24/gifts/redeem', async (ctx) => {
+  const u = requireUser(ctx);
+  const gift = V24_GIFTS.find(g => g.code === (ctx.body && ctx.body.item));
+  if (!gift) throw new D.AppError('الهدية مش موجودة', 404);
+  const rawPoints = db.prepare('SELECT COALESCE(SUM(delta),0) p FROM point_events WHERE student_id=?').get(u.id).p;
+  if (rawPoints < gift.cost) throw new D.AppError(`محتاج ${gift.cost} نقطة، أنت عندك ${Math.max(0, rawPoints)}`, 400, 'insufficient_points');
+  if (gift.kind === 'item' && db.prepare('SELECT 1 FROM user_items WHERE user_id=? AND item_code=?').get(u.id, gift.item))
+    throw new D.AppError('عندك العنصر ده خلاص', 400, 'already_owned');
+  const result = withTx(() => {
+    const redemptionId = Number(db.prepare('INSERT INTO gift_redemptions(user_id, item_code, points_cost, reward_label) VALUES (?,?,?,?)')
+      .run(u.id, gift.code, gift.cost, gift.name).lastInsertRowid);
+    D.addPoints(db, u.id, null, 'gift.redeem', -gift.cost, `استبدلت نقاط بهدية: ${gift.name}`,
+      { uniqKey: `gift:${redemptionId}`, refType: 'gift_redemption', refId: redemptionId });
+    let label = gift.name;
+    if (gift.kind === 'coins') D.walletMove(db, u.id, gift.amount, 'gift_coins', 'gift_redemptions', redemptionId, `هدية نقاط: ${gift.name}`);
+    if (gift.kind === 'item') db.prepare('INSERT INTO user_items(user_id, item_code) VALUES (?,?)').run(u.id, gift.item);
+    if (gift.kind === 'card') {
+      const def = db.prepare('SELECT * FROM card_definitions ORDER BY RANDOM() LIMIT 1').get();
+      if (!def) throw new D.AppError('مفيش كروت متاحة دلوقتي', 400);
+      db.prepare('INSERT INTO card_instances(definition_id, owner_id, source) VALUES (?,?,?)').run(def.id, u.id, 'gift_shop');
+      label = `كارت مفاجأة: ${def.name}`;
+      db.prepare('UPDATE gift_redemptions SET reward_label=? WHERE id=?').run(label, redemptionId);
+    }
+    D.notify(db, u.id, 'gift', 'هديتك وصلت 🎁', label, '#home');
+    return { redemptionId, label };
+  });
+  json(ctx.res, 200, { ok: true, gift, ...result, points: D.pointsOf(db, u.id), coins: D.walletRow(db, u.id).coins_balance });
+});
+route('POST', '/api/v24/notifications/read', async (ctx) => {
+  const u = requireUser(ctx);
+  const id = Number(ctx.body && ctx.body.id);
+  if (id) db.prepare('UPDATE notifications SET is_read=1 WHERE user_id=? AND id=?').run(u.id, id);
+  else db.prepare('UPDATE notifications SET is_read=1 WHERE user_id=?').run(u.id);
+  json(ctx.res, 200, { ok: true, unread: db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id=? AND is_read=0').get(u.id).c });
 });
 
 /* ---------- الرئيسية ---------- */
@@ -849,9 +1507,20 @@ route('POST', '/api/assignments/:id/submit', async (ctx) => {
   const late = !!(a.closes_at && a.closes_at < now);
   const existing = db.prepare('SELECT * FROM submissions WHERE assignment_id = ? AND student_id = ?').get(a.id, u.id);
   if (existing) throw new D.AppError('سلّمت الواجب ده قبل كده', 400, 'already_submitted');
-  const content = String(ctx.body.content || '').trim();
-  if (content.length < 5) throw new D.AppError('اكتب إجابتك الأول (5 حروف على الأقل)', 400);
-  db.prepare('INSERT INTO submissions(assignment_id, student_id, content, status, is_late) VALUES (?,?,?,?,?)').run(a.id, u.id, content, 'submitted', late ? 1 : 0);
+  const content = String(ctx.body.content || '').trim().slice(0, 20000);
+  let mediaType = String(ctx.body.mediaType || '').trim().toLowerCase();
+  let mediaUrl = String(ctx.body.mediaUrl || '').trim();
+  const mediaName = String(ctx.body.mediaName || '').trim().slice(0, 160) || null;
+  if (mediaUrl) {
+    if (!['audio', 'video'].includes(mediaType)) throw new D.AppError('اختار نوع الملف: صوت ولا فيديو', 400);
+    const isData = new RegExp('^data:' + mediaType + '/[a-z0-9.+-]+;base64,', 'i').test(mediaUrl);
+    const isLink = /^https?:\/\//i.test(mediaUrl);
+    if (!isData && !isLink) throw new D.AppError('حط رابط صوت/فيديو مظبوط أو ارفع ملف صوت/فيديو', 400, 'bad_media');
+    if (mediaUrl.length > 1800000) throw new D.AppError('الملف كبير، خليه أقل من حوالي 1.3 ميجا أو ابعته كرابط', 413, 'media_too_large');
+  } else { mediaType = null; mediaUrl = null; }
+  if (content.length < 5 && !mediaUrl) throw new D.AppError('اكتب إجابتك أو ارفع صوت/فيديو أو حط رابط', 400);
+  db.prepare('INSERT INTO submissions(assignment_id, student_id, content, status, is_late, media_type, media_url, media_name) VALUES (?,?,?,?,?,?,?,?)')
+    .run(a.id, u.id, content || (mediaType === 'audio' ? 'تسليم صوتي' : 'تسليم فيديو'), 'submitted', late ? 1 : 0, mediaType, mediaUrl, mediaName);
   const s = D.getSettings(db);
   const pts = late ? Math.max(1, Math.round((s.homework_submit || 5) * (s.homework_late_ratio || 0.5))) : (s.homework_submit || 5);
   D.addPoints(db, u.id, a.session_id, 'homework.submitted', pts, `سلّمت واجب ${a.title}${late ? ' (متأخر)' : ''}`, { uniqKey: `hw:${a.id}:${u.id}`, refType: 'assignment', refId: a.id });
@@ -2103,6 +2772,7 @@ if (require.main === module) {
     /* السيد بيحترم الكتالوج، وبنعيد تطبيقه برضه عشان الأسعار والعروض مضمونة بعد أي سيد */
     try { require('./lib/market-catalog').applyCatalog(db); } catch (e) { console.error('market-catalog:', e.message); }
   }
+  try { bootstrapSuperAdmins(); } catch (e) { console.error('super-admin bootstrap:', e.message); }
   server.listen(PORT, HOST, () => {
     console.log('\n  ⚽ دوري البايثون شغّال');
     console.log(`  على الجهاز ده:   http://localhost:${PORT}`);

@@ -1,0 +1,16 @@
+/* v24: دوري+ */
+.v24-me{background:rgba(242,203,112,.16);font-weight:800}
+.v24-emoji{flex:0 0 70px;text-align:center}
+.v24-path{display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.v24-node{display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.07);
+ border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px}
+.v24-node>div{flex:1}
+.v24-node.done{border-color:rgba(123,227,192,.55)}
+.v24-node.locked{opacity:.55}
+.v24-dot{flex:0 0 42px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
+ background:linear-gradient(160deg,#E2B45C,#B9822E);color:#241703;font-weight:900;box-shadow:0 8px 18px rgba(0,0,0,.35)}
+.v24-node.locked .v24-dot{background:rgba(255,255,255,.18);color:inherit}
+.v24-notifs{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.v24-unread{border-color:rgba(242,203,112,.65)}
+html[data-theme="light"] .v24-node{background:rgba(42,33,56,.06);border-color:rgba(42,33,56,.15)}
+@media (prefers-reduced-motion:reduce){.v24-dot{box-shadow:none}}
