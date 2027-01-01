@@ -1,9 +1,9 @@
-/* دوري البايثون PWA: كاش للملفات الثابتة، والشبكة أولًا للصفحات والـ API */
-const CACHE = 'ppl-v24';
-const CORE = ['/', '/index.html', '/manifest.webmanifest', '/styles.css?v=22', '/styles-bp.css?v=19',
-  '/venue-overlay.css?v=16', '/logo-3d.css?v=1', '/extras.css?v=21', '/v23.css?v=23', '/v24.css?v=24',
-  '/app.js?v=83', '/logo-3d.js?v=1', '/extras.js?v=21', '/v23.js?v=23', '/v24.js?v=24',
-  '/img/logos/logo-mark.svg', '/img/logos/icon-192.png', '/img/logos/icon-512.png'];
+/* كودي CODI PWA: كاش للملفات الثابتة، والشبكة أولًا للصفحات والـ API */
+const CACHE = 'codi-v25';
+const CORE = ['/', '/index.html', '/manifest.webmanifest', '/styles.css?v=25', '/styles-bp.css?v=19',
+  '/venue-overlay.css?v=16', '/logo-3d.css?v=1', '/extras.css?v=25', '/v23.css?v=25', '/v24.css?v=25',
+  '/app.js?v=85', '/logo-3d.js?v=1', '/extras.js?v=25', '/v23.js?v=25', '/v24.js?v=25',
+  '/img/logos/logo-mark.svg', '/img/logos/icon-192.png', '/img/logos/icon-512.png', '/img/logos/favicon.png', '/img/logos/logo.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });

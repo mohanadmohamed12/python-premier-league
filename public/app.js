@@ -1,5 +1,5 @@
 'use strict';
-/* دوري البايثون — واجهة الطالب والأدمن (بدون أي مكتبة خارجية) */
+/* كودي CODI — واجهة الطالب والأدمن (بدون أي مكتبة خارجية) */
 
 const app = document.getElementById('app');
 const tabbar = document.getElementById('tabbar');
@@ -354,7 +354,7 @@ Object.assign(EN, {
   "أعلى رانك": "Best rank",
   "أقصى أوامر مفتوحة للطالب": "Max open orders per student",
   "أنا": "Me",
-  "أهلاً بيك في الدوري 🎉": "Welcome to the league 🎉",
+  "أهلاً بيك في كودي 🎉": "Welcome to CODI 🎉",
   "أونلاين": "Online",
   "إجابات صح": "Correct answers",
   "إحصائيات اللاعب": "Player stats",
@@ -461,7 +461,7 @@ Object.assign(EN, {
   "دخول": "Entry",
   "دور الخصم": "Opponent's turn",
   "دورك": "Your turn",
-  "دوري البايثون": "Python League",
+  "كودي": "CODI",
   "دوّر على كارت": "Search for a card",
   "رصيد الكوينز": "Coin balance",
   "رصيدك": "Your balance",
@@ -1042,7 +1042,7 @@ function renderTopbar(active) {
   bar.hidden = hide;
   if (hide) { bar.innerHTML = ''; return; }
   const w = worldOf(active);
-  bar.innerHTML = `<a class="tb-mark" href="#/home"><span class="tb-logo logo3d"><img src="/img/logos/logo-mark.svg" alt=""></span><b>${L('دوري البايثون', 'Python League')}</b></a>
+  bar.innerHTML = `<a class="tb-mark" href="#/home"><span class="tb-logo logo3d"><img src="/img/logos/logo-mark.svg" alt=""></span><b>${L('كودي', 'CODI')}</b></a>
     <div class="tb-actions">
       <div class="worldswitch">
         <a href="#/study" class="${w === 'study' ? 'on study' : ''}">${ICONS.book}<span>المحاضرات</span></a>
@@ -1103,9 +1103,9 @@ const pages = {};
 pages.login = async function () {
   app.innerHTML = `<div class="page landing">
     <div class="blob" style="padding:24px 18px 20px;text-align:center;position:relative;overflow:hidden">
-      <span class="hero-tag">بايثون × دوري</span>
-      <div class="logo3d" style="width:150px;margin:2px auto -4px"><img src="/img/logos/logo-mark.svg" alt="لوجو دوري البايثون"></div>
-      <h1 style="font-size:31px;line-height:1.2">دوري البايثون</h1>
+      <span class="hero-tag">بايثون × كودي</span>
+      <div class="logo3d" style="width:150px;margin:2px auto -4px"><img src="/img/logos/logo-mark.svg" alt="لوجو كودي CODI"></div>
+      <h1 style="font-size:34px;line-height:1.2">كودي <span dir="ltr" style="color:#2FE6D2">CODI</span></h1>
       <p class="muted" style="margin-top:7px;font-size:14px;line-height:1.6">اتعلّم بايثون، اجمع نقاط،<br>وخد كروتك واتحدّى زمايلك</p>
       <div class="row" style="gap:9px;margin-top:16px">
         <a class="btn primary grow" href="#/login">ادخل</a>
@@ -1129,7 +1129,7 @@ pages['login-page'] = null;
 function loginView() {
   return `<div class="page" style="max-width:480px;margin:18px auto">
     <div class="row" style="gap:10px;margin-bottom:14px"><span style="width:52px;display:block">${mascotSVG()}</span>
-      <div><span class="lbl">أهلاً بيك</span><h2 style="font-size:22px">ادخل الدوري</h2></div></div>
+      <div><span class="lbl">أهلاً بيك</span><h2 style="font-size:22px">ادخل كودي</h2></div></div>
     <form id="login-form" class="card">
       <label class="field"><span>الإيميل</span><input name="email" type="email" autocomplete="username" required dir="ltr" placeholder="name@example.com"></label>
       <label class="field"><span>كلمة السر</span><input name="password" type="password" autocomplete="current-password" required placeholder="••••••••"></label>
@@ -1185,27 +1185,31 @@ async function registerPage() {
       const body = Object.fromEntries(fd.entries());
       const r = await api('/api/auth/register', { method: 'POST', body });
       S.user = r.user;
-      toast('أهلاً بيك في الدوري 🎉');
+      toast('أهلاً بيك في كودي 🎉');
       go('#/study');
     } catch (err) { toast(err.message, 'bad'); btn.disabled = false; }
   };
 }
 
-/* ---------- ماسكوت المشروع (ثعبان بايثون) ---------- */
+/* ---------- ماسكوت كودي (روبوت ودود) ---------- */
 function mascotSVG(cls) {
-  return `<svg class="${cls || 'mascot'}" viewBox="0 0 120 120" aria-hidden="true">
+  return `<svg class="${cls || 'mascot'}" viewBox="0 0 240 240" aria-hidden="true">
     <defs>
-      <radialGradient id="mBody" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="#8DECBB"/><stop offset="1" stop-color="#2C9C77"/></radialGradient>
-      <radialGradient id="mHead" cx=".34" cy=".26" r=".9"><stop offset="0" stop-color="#B6F7D3"/><stop offset="1" stop-color="#34A981"/></radialGradient>
+      <linearGradient id="codiBot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2FE6D2"/><stop offset="1" stop-color="#0AA6B7"/></linearGradient>
+      <linearGradient id="codiFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A2E4D"/><stop offset="1" stop-color="#051A2E"/></linearGradient>
     </defs>
-    <path d="M32 95c-13 0-21-9-21-21s9-21 22-21h22c9.5 0 15-5.5 15-13" fill="none" stroke="url(#mBody)"
-      stroke-width="15" stroke-linecap="round"/>
-    <path d="M32 95c-13 0-21-9-21-21s9-21 22-21h22c9.5 0 15-5.5 15-13" fill="none" stroke="#fff" stroke-opacity=".28"
-      stroke-width="4" stroke-linecap="round"/>
-    <circle cx="73" cy="37" r="16.5" fill="url(#mHead)"/>
-    <circle cx="67" cy="33" r="3.6" fill="#fff"/><circle cx="80" cy="33" r="3.6" fill="#fff"/>
-    <circle cx="67.8" cy="33.8" r="1.8" fill="#1E1A38"/><circle cx="80.8" cy="33.8" r="1.8" fill="#1E1A38"/>
-    <path d="M73.5 45c0 4.5-2.6 6.5-2.6 8.5" stroke="#E4486E" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+    <path d="M120 62c0-16 10-20 22-24 10-3 16-9 15-17" fill="none" stroke="#3ED97E" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="158" cy="19" r="11" fill="#57E389"/><circle cx="161" cy="16" r="2.6" fill="#062033"/>
+    <path d="M168 23c4 1 7 1 10 0M178 23l4-3M178 23l4 3" stroke="#FF5C8A" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <rect x="26" y="106" width="26" height="54" rx="13" fill="#07889B"/><rect x="188" y="106" width="26" height="54" rx="13" fill="#07889B"/>
+    <circle cx="39" cy="133" r="6" fill="#7FF5E6"/><circle cx="201" cy="133" r="6" fill="#7FF5E6"/>
+    <rect x="48" y="64" width="144" height="122" rx="44" fill="url(#codiBot)"/>
+    <rect x="66" y="82" width="108" height="86" rx="32" fill="url(#codiFace)"/>
+    <path d="M96 106 82 120l14 14" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M144 106l14 14-14 14" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M106 142c4 7 10 10 14 10s10-3 14-10" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="80" cy="146" r="7" fill="#FF8FB1" opacity=".75"/><circle cx="160" cy="146" r="7" fill="#FF8FB1" opacity=".75"/>
+    <rect x="94" y="194" width="52" height="17" rx="8.5" fill="#FFD166"/><circle cx="120" cy="202.5" r="4.5" fill="#0B2A4A"/>
   </svg>`;
 }
 
@@ -2185,7 +2189,7 @@ async function reportPage(studentId) {
     <div class="report-head">
       <div><h2 style="margin:0">تقرير أسبوعي</h2>
         <p class="small muted" style="margin:4px 0 0">${fmtShort(d.from)} — ${fmtShort(d.to)}</p></div>
-      <div class="report-stamp">دوري البايثون</div>
+      <div class="report-stamp">كودي CODI</div>
     </div>
     <div class="card" style="margin-top:12px">
       <div class="row between"><b>${esc(d.student.full_name)}</b><span class="small muted">${d.rankLabel && d.rankLabel.label ? esc(d.rankLabel.label) : ''}</span></div>
@@ -2233,7 +2237,7 @@ async function certificatePage(code) {
     <div class="noprint"><a href="#/sessions" class="small">‹ الحصص</a></div>
     <div class="certificate" style="margin-top:12px">
       <div class="cert-in">
-        <div class="cert-top">دوري البايثون</div>
+        <div class="cert-top">🤖 كودي CODI</div>
         <h2 class="cert-title">شهادة حضور</h2>
         <p class="cert-line">بنشهد إن</p>
         <div class="cert-name">${esc(c.full_name)}</div>
@@ -2527,7 +2531,7 @@ async function privacyPage() {
     <a href="#/profile" class="small">‹ حسابي</a>
     <h2 style="margin:10px 0 14px">الخصوصية</h2>
     <div class="card col small" style="line-height:1.9">
-      <p><b>بنجمع إيه؟</b> اسمك، إيميلك، تاريخ ميلادك، ونتايجك في الدوري (نقاط، كروت، ماتشات). مفيش أرقام كروت ولا بيانات دفع.</p>
+      <p><b>بنجمع إيه؟</b> اسمك، إيميلك، تاريخ ميلادك، ونتايجك في كودي (نقاط، كروت، ماتشات). مفيش أرقام كروت ولا بيانات دفع.</p>
       <p><b>ليه؟</b> عشان المدرّس يتابع حضورك وواجباتك، وعشان تشوف نقاطك وترتيبك.</p>
       <p><b>مين بيشوفه؟</b> المدرّس، وأنت. ترتيب المجموعة بيظهر لزمايلك باسمك ونقاطك بس، من غير إيميل ولا تاريخ ميلاد.</p>
       <p><b>إزاي يتشال؟</b> اطلب من المدرّس حذف حسابك، وهو هيحذف بياناتك ويسيب سجل الأكواد اللي استخدمتها للمحاسبة بس.</p>

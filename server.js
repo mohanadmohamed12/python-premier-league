@@ -1,6 +1,6 @@
 'use strict';
 /**
- * دوري البايثون — سيرفر التطبيق
+ * كودي CODI — سيرفر التطبيق
  * Node.js + SQLite (بدون أي مكتبة خارجية، وبدون مفاتيح أو خدمات مدفوعة)
  */
 const http = require('http');
@@ -527,7 +527,7 @@ route('POST', '/api/auth/register', async (ctx) => {
   const id = Number(db.prepare('INSERT INTO users(role, full_name, email, password_hash, birthdate, group_id, avatar, guardian_name, guardian_phone, guardian_consent_at, consent_text) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
     .run('student', String(name).trim(), String(email).toLowerCase(), D.hashPassword(password), birthdate || null, group.id, '🙂',
       guardian_name || null, guardian_phone || null, guardian_name ? sqlNow() : null,
-      guardian_name ? 'أوافق على إن ابني/بنتي يستخدم منصة دوري البايثون، وبياناته (الاسم وتاريخ الميلاد والإيميل) بتتخزن عند المدرّس.' : null).lastInsertRowid);
+      guardian_name ? 'أوافق على إن ابني/بنتي يستخدم منصة كودي CODI، وبياناته (الاسم وتاريخ الميلاد والإيميل) بتتخزن عند المدرّس.' : null).lastInsertRowid);
   db.prepare('INSERT INTO wallets(user_id) VALUES (?)').run(id);
   const token = crypto.randomBytes(24).toString('hex');
   const expires = new Date(Date.now() + 30 * 86400000).toISOString().replace('T', ' ').slice(0, 19);
@@ -722,7 +722,7 @@ const V23_SHOP = [
   { code: 'av_robot', emoji: '🤖', name: 'أفاتار الروبوت', price: 120, kind: 'avatar' },
   { code: 'av_dragon', emoji: '🐲', name: 'أفاتار التنين', price: 200, kind: 'avatar' },
   { code: 'av_crown', emoji: '👑', name: 'أفاتار الملك', price: 350, kind: 'avatar' },
-  { code: 'title_coder', emoji: '💻', name: 'لقب: مبرمج الدوري', price: 100, kind: 'title' },
+  { code: 'title_coder', emoji: '💻', name: 'لقب: مبرمج كودي', price: 100, kind: 'title' },
   { code: 'title_star', emoji: '🌟', name: 'لقب: نجم الأسبوع', price: 180, kind: 'title' },
   { code: 'frame_gold', emoji: '🖼️', name: 'إطار ذهبي للكارت', price: 250, kind: 'frame' },
 ];
@@ -996,7 +996,7 @@ const V24_GIFTS = [
   { code: 'coins_800', emoji: '💰', name: '800 كوين', desc: 'باقة كوينز أكبر', cost: 220, kind: 'coins', amount: 800 },
   { code: 'gift_frame', emoji: '🖼️', name: 'إطار ذهبي', desc: 'إطار ذهبي لكارت اللاعب', cost: 180, kind: 'item', item: 'frame_gold' },
   { code: 'gift_title', emoji: '🌟', name: 'لقب نجم الأسبوع', desc: 'لقب مميز في حسابك', cost: 250, kind: 'item', item: 'title_star' },
-  { code: 'mystery_card', emoji: '🎁', name: 'كارت مفاجأة', desc: 'كارت عشوائي من كروت الدوري', cost: 350, kind: 'card' },
+  { code: 'mystery_card', emoji: '🎁', name: 'كارت مفاجأة', desc: 'كارت عشوائي من كروت كودي', cost: 350, kind: 'card' },
   { code: 'coins_2000', emoji: '👑', name: '2000 كوين', desc: 'جايزة الكبار داخل اللعبة', cost: 500, kind: 'coins', amount: 2000 },
 ];
 function v24Explain(q, answerIndex) {
@@ -2774,7 +2774,7 @@ if (require.main === module) {
   }
   try { bootstrapSuperAdmins(); } catch (e) { console.error('super-admin bootstrap:', e.message); }
   server.listen(PORT, HOST, () => {
-    console.log('\n  ⚽ دوري البايثون شغّال');
+    console.log('\n  🤖 كودي CODI شغّال');
     console.log(`  على الجهاز ده:   http://localhost:${PORT}`);
     for (const ip of lanAddresses()) console.log(`  من الموبايل:     http://${ip}:${PORT}   (الموبايل لازم يكون على نفس الواي فاي)`);
     console.log('\n  دخول الأدمن:  admin@ppl.local / Admin@1234');

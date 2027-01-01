@@ -1,7 +1,7 @@
 {
-  "name": "python-premier-league",
-  "version": "1.0.0",
-  "description": "دوري البايثون - منصة تعليمية لمدرّس بايثون",
+  "name": "codi",
+  "version": "25.0.0",
+  "description": "كودي CODI - منصة تعليمية لمدرّس بايثون",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {

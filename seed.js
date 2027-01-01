@@ -315,7 +315,7 @@ const cards = [
   ['Hawk Eye', 'saqr', 'أسطوري', 'epic', 82, 'بتوريك صعوبة السؤال قبل ما تجاوب.', '🦅', '#6FA8FF', '#122A55', 150],
   ['Code Blade', 'seif', 'أسطوري', 'epic', 80, 'بيحسم السؤال الفاصل.', '⚔️', '#B9C2CC', '#232B3A', 150],
   ['Dragon Guard', 'taneen', 'أسطوري', 'epic', 76, 'بيمنع خسارة الدور مرة.', '🐉', '#2BE08B', '#0F5132', 150],
-  ['Python Crown', 'tag', 'أسطوري', 'legendary', 95, 'أقوى كارت في الدوري، للي بيحضر ويكسب.', '👑', '#F5C451', '#5A4408', 400],
+  ['Python Crown', 'tag', 'أسطوري', 'legendary', 95, 'أقوى كارت في كودي، للي بيحضر ويكسب.', '👑', '#F5C451', '#5A4408', 400],
   ['Pitch Legend', 'ostoura', 'أسطوري', 'legendary', 92, 'بيلمع في كل ماتش.', '🌟', '#B07BFF', '#2A1548', 400]
 ];
 const cdStmt = db.prepare('INSERT INTO card_definitions(name, slug, category, rarity, power, description, emoji, color1, color2, is_tradeable, quick_sell) VALUES (?,?,?,?,?,?,?,?,?,1,?)');
@@ -419,16 +419,16 @@ for (const st of students) {
 
 /* ---------- الأماكن ---------- */
 const venues = [
-  ['Cairo Kasbah', 'cairo', 'بداية الدوري، طاولة خضرا وإضاءة دافية.', '#1E7F4F', '#0B3B24', '#2BE08B', 'cairo', 0, 'easy', 3, 1000, 2000, 5, 'friend'],
+  ['Cairo Kasbah', 'cairo', 'بداية كودي، طاولة خضرا وإضاءة دافية.', '#1E7F4F', '#0B3B24', '#2BE08B', 'cairo', 0, 'easy', 3, 1000, 2000, 5, 'friend'],
   ['Rome Colosseum', 'rome', 'مدرج قديم وأجواء لاتينية، أسئلة سهلة.', '#9A7A32', '#3A2A10', '#E8C878', 'rome', 50, 'easy', 2, 500, 1000, 6, 'online'],
   ['Dubai Marina', 'dubai', 'أضواء ذهبية وطاولة فخمة، أسئلة متوسطة.', '#8F6A1E', '#3B2A0A', '#F5C451', 'dubai', 150, 'medium', 8, 30000, 60000, 4, 'friend'],
   ['London Palace', 'london', 'جو بارد وتركيز عالي، أسئلة صعبة شوية.', '#4B4F8F', '#1B1D3A', '#6FA8FF', 'london', 300, 'medium', 1, 200, 400, 3, 'online'],
   ['Tokyo Temple', 'tokyo', 'نيون بنفسجي وسرعة، أسئلة صعبة.', '#6F1E8F', '#2A0A3B', '#B07BFF', 'tokyo', 500, 'hard', 4, 2500, 5000, 2, 'friend'],
-  ['Las Vegas Strip', 'vegas', 'أعلى مستوى في الدوري، للي خلّص كل حاجة.', '#8F1E2E', '#3B0A12', '#FF7A45', 'vegas', 800, 'hard', 10, 50000, 100000, 1, 'online'],
+  ['Las Vegas Strip', 'vegas', 'أعلى مستوى في كودي، للي خلّص كل حاجة.', '#8F1E2E', '#3B0A12', '#FF7A45', 'vegas', 800, 'hard', 10, 50000, 100000, 1, 'online'],
   ['Sydney Harbour', 'sydney', 'ميناء وأوبرا هاوس، أسئلة صعبة.', '#8A6A32', '#241A0C', '#E8C48A', 'sydney', 1100, 'hard', 9, 40000, 80000, 1, 'friend'],
   ['Rio Carnaval', 'rio', 'ألوان الكرنفال وحرارة، أسئلة صعبة.', '#127A6A', '#07302A', '#4FE0C2', 'rio', 1400, 'hard', 7, 20000, 40000, 1, 'online'],
   ['New York Plaza', 'newyork', 'أضواء المدينة وسرعة، أسئلة صعبة.', '#C06018', '#3A1A04', '#FFB066', 'newyork', 1700, 'expert', 6, 10000, 20000, 1, 'friend'],
-  ['Paris Palais', 'paris', 'أرقى طاولة في الدوري، أسئلة صعبة.', '#5A2AA8', '#1A0C3A', '#C2A8FF', 'paris', 2000, 'expert', 5, 5000, 10000, 1, 'online']
+  ['Paris Palais', 'paris', 'أرقى طاولة في كودي، أسئلة صعبة.', '#5A2AA8', '#1A0C3A', '#C2A8FF', 'paris', 2000, 'expert', 5, 5000, 10000, 1, 'online']
 ];
 const vStmt = db.prepare('INSERT INTO venues(name, slug, description, table_color, felt_color, accent_color, sound_key, unlock_points, difficulty, sort_order, entry_fee, prize, event_weekday, venue_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
 const venueIds = venues.map(v => Number(vStmt.run(...v).lastInsertRowid));

@@ -228,9 +228,9 @@
       try {
         const r = await api('/api/v23/certificate', {});
         card.querySelector('#v23-cert-area').innerHTML = `<div class="v23-cert">
-          <div style="font-size:44px">🎓🐍</div><h2>شهادة دوري البايثون</h2>
+          <div style="font-size:44px">🎓🤖</div><h2>شهادة كودي CODI</h2>
           <p>نشهد إن</p><h2>${esc(r.name)}</h2>
-          <p>جمع ${r.points} نقطة في تعلم بايثون وتحديات الدوري</p>
+          <p>جمع ${r.points} نقطة في تعلم بايثون وتحديات كودي</p>
           <p class="v23-small">رقم الشهادة: <span dir="ltr">${esc(r.code)}</span></p></div>
           <div class="v23-row"><button class="px-btn" onclick="window.print()">🖨️ اطبع الشهادة</button></div>`;
         celebrate();
