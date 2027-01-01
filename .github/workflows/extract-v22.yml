@@ -1,0 +1,30 @@
+name: Extract ppl v22
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip into repo root
+        run: |
+          set -e
+          mkdir -p /tmp/ppl && unzip -q ppl-v22-button-python.zip -d /tmp/ppl
+          echo "--- top level of zip ---"; ls -la /tmp/ppl
+          SRC=/tmp/ppl
+          if [ $(find /tmp/ppl -mindepth 1 -maxdepth 1 | wc -l) -eq 1 ] && [ -d "$(find /tmp/ppl -mindepth 1 -maxdepth 1)" ]; then
+            SRC=$(find /tmp/ppl -mindepth 1 -maxdepth 1)
+            echo "Using inner folder: $SRC"
+          fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name ppl-v22-button-python.zip -exec rm -rf {} +
+          cp -a "$SRC"/. .
+          rm -rf .git
+          rm -f ppl-v22-button-python.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short | head -50
+          git commit -m "Extract ppl v22 into repo root" || echo "nothing to commit"
+          git push
