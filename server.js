@@ -19,14 +19,47 @@ D.migrate(db);
 try { require('./lib/market-catalog').applyCatalog(db); } catch (e) { console.error('market-catalog:', e.message); }
 
 /* ================= أدوات عامة ================= */
+function securityHeaders() {
+  return {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(), payment=(), usb=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  };
+}
 function json(res, status, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(status, {
+    ...securityHeaders(),
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'Content-Length': Buffer.byteLength(body)
   });
   res.end(body);
+}
+function logServerError(err, req, user) {
+  try {
+    db.prepare('INSERT INTO error_logs(level, source, message, stack, path, method, user_id) VALUES (?,?,?,?,?,?,?)')
+      .run('error', 'server', String(err && err.message || err).slice(0, 500), String(err && err.stack || '').slice(0, 4000),
+        req ? String(req.url || '').slice(0, 300) : null, req ? req.method : null, user ? user.id : null);
+    db.prepare(`DELETE FROM error_logs WHERE id NOT IN (SELECT id FROM error_logs ORDER BY id DESC LIMIT 500)`).run();
+  } catch (_) {}
+}
+const apiRate = new Map();
+function checkApiRate(req, pathname) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+  const sensitive = pathname.includes('/admin/export') || pathname.includes('/admin/backup');
+  const key = `${ip}:${sensitive ? 'export' : 'api'}`;
+  const limit = sensitive ? 20 : 300;
+  const windowMs = sensitive ? 3600000 : 60000;
+  const now = Date.now();
+  let rec = apiRate.get(key);
+  if (!rec || now - rec.start >= windowMs) { rec = { start: now, count: 0 }; apiRate.set(key, rec); }
+  rec.count++;
+  if (apiRate.size > 5000) for (const [k, v] of apiRate) if (now - v.start >= windowMs) apiRate.delete(k);
+  return rec.count <= limit;
 }
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -1229,6 +1262,482 @@ route('POST', '/api/v24/notifications/read', async (ctx) => {
   else db.prepare('UPDATE notifications SET is_read=1 WHERE user_id=?').run(u.id);
   json(ctx.res, 200, { ok: true, unread: db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id=? AND is_read=0').get(u.id).c });
 });
+
+/* ---------- v28: أكاديمية كودي ---------- */
+const V28_STAFF = ['super_admin', 'admin', 'assistant'];
+function v28IsStaff(u) { return !!u && V28_STAFF.includes(u.role); }
+function v28RequireSuper(ctx) {
+  const u = requireUser(ctx);
+  if (u.role !== 'super_admin') throw new D.AppError('دي للسوبر أدمن بس', 403, 'super_admin_only');
+  return u;
+}
+function v28Text(v, max = 200) { return String(v || '').trim().slice(0, max); }
+function v28VideoInfo(raw) {
+  const url = v28Text(raw, 1000);
+  if (!url) return { video_url: null, provider: null, embedUrl: null, kind: 'none' };
+  let parsed;
+  try { parsed = new URL(url); } catch { throw new D.AppError('رابط الفيديو مش مظبوط', 400, 'bad_video_url'); }
+  if (parsed.protocol !== 'https:') throw new D.AppError('رابط الفيديو لازم يبدأ بـ https', 400, 'bad_video_url');
+  const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+  let id = null;
+  if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+    id = parsed.searchParams.get('v') || (parsed.pathname.match(/\/(?:embed|shorts|live)\/([\w-]{6,})/) || [])[1];
+    if (id) return { video_url: url, provider: 'youtube', embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0`, kind: 'embed' };
+  }
+  if (host === 'youtu.be') {
+    id = parsed.pathname.split('/').filter(Boolean)[0];
+    if (id) return { video_url: url, provider: 'youtube', embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0`, kind: 'embed' };
+  }
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    id = (parsed.pathname.match(/(\d{5,})/) || [])[1];
+    if (id) return { video_url: url, provider: 'vimeo', embedUrl: `https://player.vimeo.com/video/${id}`, kind: 'embed' };
+  }
+  if (/\.(mp4|webm)(\?.*)?$/i.test(parsed.pathname)) return { video_url: url, provider: 'file', embedUrl: url, kind: 'file' };
+  return { video_url: url, provider: 'link', embedUrl: null, kind: 'link' };
+}
+function v28VideoRow(row, userId) {
+  const info = row.video_url ? v28VideoInfo(row.video_url) : { embedUrl: null, kind: 'none' };
+  const progress = userId ? db.prepare('SELECT progress_pct, watched_at FROM video_progress WHERE user_id=? AND lesson_id=?').get(userId, row.id) : null;
+  return { ...row, embedUrl: info.embedUrl, kind: info.kind, progress_pct: progress ? progress.progress_pct : 0,
+    watched: !!(progress && progress.progress_pct >= 90), watched_at: progress ? progress.watched_at : null };
+}
+function v28QuestionsPublic(ids) {
+  return ids.map(id => {
+    const q = db.prepare('SELECT id, text, options, difficulty, category FROM questions WHERE id=?').get(id);
+    return q ? { id: q.id, text: q.text, options: JSON.parse(q.options), difficulty: q.difficulty, category: q.category || 'بايثون' } : null;
+  }).filter(Boolean);
+}
+function v28PickQuestions(count, category) {
+  const cat = v28Text(category, 80);
+  let rows = cat
+    ? db.prepare('SELECT id FROM questions WHERE session_id IS NULL AND category=? ORDER BY RANDOM() LIMIT ?').all(cat, count)
+    : db.prepare('SELECT id FROM questions WHERE session_id IS NULL ORDER BY RANDOM() LIMIT ?').all(count);
+  if (rows.length < count) {
+    const used = new Set(rows.map(r => r.id));
+    const extra = db.prepare('SELECT id FROM questions WHERE session_id IS NULL ORDER BY RANDOM() LIMIT 100').all()
+      .filter(r => !used.has(r.id)).slice(0, count - rows.length);
+    rows = rows.concat(extra);
+  }
+  if (rows.length < count) throw new D.AppError('مفيش أسئلة كفاية دلوقتي', 400, 'not_enough_questions');
+  return rows.map(r => r.id);
+}
+function v28Score(ids, answers) {
+  let score = 0; const details = [];
+  ids.forEach((id, i) => {
+    const q = db.prepare('SELECT * FROM questions WHERE id=?').get(id);
+    if (!q) return;
+    const answerIndex = Number(answers && answers[i]);
+    const correct = answerIndex === q.correct_index;
+    if (correct) score++;
+    const opts = JSON.parse(q.options);
+    details.push({ questionId: q.id, question: q.text, category: q.category || 'بايثون', difficulty: q.difficulty,
+      answerIndex: Number.isFinite(answerIndex) ? answerIndex : -1, yourAnswer: opts[answerIndex] ?? null,
+      correctIndex: q.correct_index, correctAnswer: opts[q.correct_index], correct,
+      explanation: q.explanation || v24Explain(q, answerIndex).explanation });
+  });
+  return { score, details };
+}
+function v28Performance(userId) {
+  const user = db.prepare('SELECT id, full_name, avatar, role FROM users WHERE id=?').get(userId);
+  const points = D.pointsOf(db, userId);
+  const att = db.prepare(`SELECT SUM(CASE WHEN status='present' THEN 1 ELSE 0 END) present,
+    SUM(CASE WHEN status='absent' THEN 1 ELSE 0 END) absent FROM attendance WHERE student_id=?`).get(userId);
+  const attTotal = (att.present || 0) + (att.absent || 0);
+  const hwTotal = db.prepare('SELECT COUNT(*) c FROM assignments').get().c;
+  const hwDone = db.prepare('SELECT COUNT(*) c FROM submissions WHERE student_id=?').get(userId).c;
+  const videosTotal = db.prepare('SELECT COUNT(*) c FROM video_lessons WHERE is_active=1').get().c;
+  const videosDone = db.prepare('SELECT COUNT(*) c FROM video_progress WHERE user_id=? AND progress_pct>=90').get(userId).c;
+  const exams = db.prepare("SELECT COUNT(*) attempts, COALESCE(AVG(percent),0) avg_percent, COALESCE(MAX(percent),0) best_percent FROM exam_attempts WHERE user_id=? AND status='submitted'").get(userId);
+  const matches = db.prepare(`SELECT COUNT(*) played, SUM(CASE WHEN winner_id=? THEN 1 ELSE 0 END) wins
+    FROM matches WHERE status='finished' AND id IN (SELECT match_id FROM match_participants WHERE user_id=?)`).get(userId, userId);
+  const categoryMap = new Map();
+  const attempts = db.prepare("SELECT question_ids, answers FROM exam_attempts WHERE user_id=? AND status='submitted' ORDER BY id DESC LIMIT 30").all(userId);
+  for (const a of attempts) {
+    let ids = [], answers = [];
+    try { ids = JSON.parse(a.question_ids || '[]'); answers = JSON.parse(a.answers || '[]'); } catch {}
+    ids.forEach((id, i) => {
+      const q = db.prepare('SELECT category, correct_index FROM questions WHERE id=?').get(id);
+      if (!q) return;
+      const cat = q.category || 'بايثون';
+      const rec = categoryMap.get(cat) || { category: cat, total: 0, correct: 0 };
+      rec.total++; if (Number(answers[i]) === q.correct_index) rec.correct++;
+      categoryMap.set(cat, rec);
+    });
+  }
+  const categories = [...categoryMap.values()].map(c => ({ ...c, percent: c.total ? Math.round(c.correct / c.total * 100) : 0 }))
+    .sort((a, b) => b.percent - a.percent || b.total - a.total);
+  const trend = [];
+  for (let offset = 7; offset >= 0; offset--) {
+    const end = new Date(); end.setUTCDate(end.getUTCDate() - offset * 7);
+    const start = new Date(end); start.setUTCDate(start.getUTCDate() - 7);
+    const row = db.prepare('SELECT COALESCE(SUM(delta),0) p FROM point_events WHERE student_id=? AND created_at>=? AND created_at<?')
+      .get(userId, v24Sql(start), v24Sql(end));
+    trend.push({ label: offset === 0 ? 'الأسبوع ده' : `من ${offset} أسبوع`, points: Math.max(0, row.p) });
+  }
+  const weakest = categories.length ? categories[categories.length - 1] : null;
+  const recommendations = [];
+  if (weakest && weakest.percent < 80) recommendations.push(`ركز على «${weakest.category}»: شوف فيديو الدرس واعمل امتحان قصير في نفس التصنيف.`);
+  if (videosTotal && videosDone < videosTotal) recommendations.push(`كمل دروس الفيديو: خلصت ${videosDone} من ${videosTotal}.`);
+  if (hwTotal && hwDone < hwTotal) recommendations.push(`سلّم الواجبات اللي فاضلة: سلمت ${hwDone} من ${hwTotal}.`);
+  if (!exams.attempts) recommendations.push('اعمل أول امتحان قصير عشان نعرف مستواك ونقاط قوتك.');
+  if (!recommendations.length) recommendations.push('مستواك ثابت، جرّب امتحان التحدي أو تحدي جماعي مع صحابك.');
+  return {
+    user, points, coins: D.walletRow(db, userId).coins_balance, streak: v23Streak(userId),
+    attendance: { present: att.present || 0, absent: att.absent || 0, percent: attTotal ? Math.round((att.present || 0) / attTotal * 100) : null },
+    homework: { done: hwDone, total: hwTotal, percent: hwTotal ? Math.round(hwDone / hwTotal * 100) : null },
+    videos: { done: videosDone, total: videosTotal, percent: videosTotal ? Math.round(videosDone / videosTotal * 100) : null },
+    exams: { attempts: exams.attempts || 0, avgPercent: Math.round(exams.avg_percent || 0), bestPercent: exams.best_percent || 0 },
+    matches: { played: matches.played || 0, wins: matches.wins || 0 },
+    badges: db.prepare('SELECT COUNT(*) c FROM user_badges WHERE user_id=?').get(userId).c,
+    categories, trend, recommendations,
+  };
+}
+function v28GroupState(row, viewerId) {
+  const creator = db.prepare('SELECT id, full_name AS name, avatar FROM users WHERE id=?').get(row.creator_id);
+  const participants = db.prepare(`SELECT u.id, u.full_name AS name, u.avatar, p.score, p.time_ms, p.submitted_at
+    FROM group_challenge_participants p JOIN users u ON u.id=p.user_id WHERE p.challenge_id=?
+    ORDER BY (p.score IS NULL), p.score DESC, p.time_ms ASC, p.joined_at ASC`).all(row.id)
+    .map((p, i) => ({ ...p, position: i + 1, isMe: p.id === viewerId }));
+  const me = participants.find(p => p.id === viewerId) || null;
+  return { id: row.id, code: row.code, title: row.title, status: row.status, creator, winnerId: row.winner_id,
+    isCreator: row.creator_id === viewerId, participants, me, submitted: !!(me && me.submitted_at),
+    questions: me && !me.submitted_at && row.status === 'open' ? v28QuestionsPublic(JSON.parse(row.question_ids)) : [],
+    questionCount: JSON.parse(row.question_ids).length, created_at: row.created_at, finished_at: row.finished_at };
+}
+function v28ExamState(row, viewerId) {
+  if (!row) return null;
+  const active = row.status === 'active';
+  return { id: row.id, title: row.title, category: row.category, status: row.status, total: row.total,
+    durationSeconds: row.duration_seconds, startedAt: row.started_at, expiresAt: row.expires_at,
+    secondsLeft: active ? Math.max(0, Math.round((new Date(row.expires_at.replace(' ', 'T') + 'Z').getTime() - Date.now()) / 1000)) : 0,
+    score: row.score, percent: row.percent, certificateCode: row.certificate_code,
+    pointsAwarded: row.points_awarded, coinsAwarded: row.coins_awarded, submittedAt: row.submitted_at,
+    questions: active && row.user_id === viewerId ? v28QuestionsPublic(JSON.parse(row.question_ids)) : [] };
+}
+route('GET', '/api/health', async (ctx) => {
+  let dbOk = true;
+  try { db.prepare('SELECT 1').get(); } catch { dbOk = false; }
+  json(ctx.res, dbOk ? 200 : 503, { ok: dbOk, app: 'codi', version: '28.0.0', time: new Date().toISOString() });
+});
+route('POST', '/api/v28/client-error', async (ctx) => {
+  const u = requireUser(ctx);
+  const message = v28Text(ctx.body && ctx.body.message, 500);
+  if (!message) throw new D.AppError('رسالة الخطأ فاضية', 400);
+  db.prepare('INSERT INTO error_logs(level, source, message, stack, path, method, user_id) VALUES (?,?,?,?,?,?,?)')
+    .run('client', 'browser', message, v28Text(ctx.body && ctx.body.stack, 2000), v28Text(ctx.body && ctx.body.path, 300), 'CLIENT', u.id);
+  json(ctx.res, 200, { ok: true });
+});
+route('GET', '/api/v28/hub', async (ctx) => {
+  const u = requireUser(ctx);
+  D.ensureVideoLessons(db);
+  const videos = db.prepare('SELECT * FROM video_lessons WHERE is_active=1 ORDER BY sort_order ASC, id ASC').all()
+    .map(r => v28VideoRow(r, u.id));
+  const bankRows = db.prepare(`SELECT COALESCE(category,'بايثون') category, difficulty, COUNT(*) c
+    FROM questions WHERE session_id IS NULL GROUP BY category, difficulty ORDER BY category`).all();
+  const categories = {};
+  let bankTotal = 0;
+  for (const r of bankRows) {
+    bankTotal += r.c;
+    categories[r.category] = categories[r.category] || { category: r.category, total: 0, easy: 0, medium: 0, hard: 0 };
+    categories[r.category].total += r.c; categories[r.category][r.difficulty] = r.c;
+  }
+  const activeExam = db.prepare("SELECT * FROM exam_attempts WHERE user_id=? AND status='active' ORDER BY id DESC LIMIT 1").get(u.id);
+  if (activeExam && activeExam.expires_at < sqlNow()) {
+    db.prepare("UPDATE exam_attempts SET status='expired' WHERE id=?").run(activeExam.id);
+    activeExam.status = 'expired';
+  }
+  const examHistory = db.prepare('SELECT * FROM exam_attempts WHERE user_id=? ORDER BY id DESC LIMIT 10').all(u.id)
+    .map(r => v28ExamState(r, u.id));
+  const groupRows = db.prepare(`SELECT DISTINCT g.* FROM group_challenges g
+    LEFT JOIN group_challenge_participants p ON p.challenge_id=g.id
+    WHERE g.creator_id=? OR p.user_id=? ORDER BY g.id DESC LIMIT 10`).all(u.id, u.id);
+  const admin = v28IsStaff(u) ? {
+    role: u.role,
+    videos: db.prepare('SELECT * FROM video_lessons ORDER BY sort_order ASC, id ASC').all().map(r => v28VideoRow(r, u.id)),
+    sessions: db.prepare('SELECT id, session_no, title FROM class_sessions ORDER BY session_no').all(),
+    errors: db.prepare(`SELECT e.id, e.level, e.source, e.message, e.path, e.method, e.created_at, u.full_name AS user_name
+      FROM error_logs e LEFT JOIN users u ON u.id=e.user_id ORDER BY e.id DESC LIMIT 30`).all(),
+    counts: {
+      students: db.prepare("SELECT COUNT(*) c FROM users WHERE role='student' AND is_active=1").get().c,
+      questions: bankTotal,
+      videos: videos.length,
+      exams: db.prepare('SELECT COUNT(*) c FROM exam_attempts').get().c,
+      errors24h: db.prepare("SELECT COUNT(*) c FROM error_logs WHERE created_at >= datetime('now','-1 day')").get().c,
+    },
+  } : null;
+  json(ctx.res, 200, {
+    user: { id: u.id, name: u.full_name, avatar: u.avatar, role: u.role, points: D.pointsOf(db, u.id), coins: D.walletRow(db, u.id).coins_balance },
+    videos, bank: { total: bankTotal, categories: Object.values(categories) },
+    examModes: [
+      { code: 'quick', title: 'امتحان سريع', questions: 10, minutes: 5 },
+      { code: 'standard', title: 'امتحان كودي', questions: 15, minutes: 10 },
+      { code: 'challenge', title: 'امتحان التحدي', questions: 20, minutes: 15 },
+    ],
+    activeExam: activeExam && activeExam.status === 'active' ? v28ExamState(activeExam, u.id) : null,
+    examHistory, groups: groupRows.map(r => v28GroupState(r, u.id)),
+    report: v28Performance(u.id), admin,
+  });
+});
+route('POST', '/api/v28/videos/:id/progress', async (ctx) => {
+  const u = requireUser(ctx);
+  const lesson = db.prepare('SELECT * FROM video_lessons WHERE id=? AND is_active=1').get(ctx.params.id);
+  if (!lesson) throw new D.AppError('درس الفيديو مش موجود', 404);
+  const pct = Math.max(0, Math.min(100, Math.round(Number(ctx.body && ctx.body.progress) || 0)));
+  const before = db.prepare('SELECT progress_pct FROM video_progress WHERE user_id=? AND lesson_id=?').get(u.id, lesson.id);
+  const next = Math.max(before ? before.progress_pct : 0, pct);
+  db.prepare(`INSERT INTO video_progress(user_id, lesson_id, progress_pct, watched_at, updated_at)
+    VALUES (?,?,?,?,?) ON CONFLICT(user_id, lesson_id) DO UPDATE SET progress_pct=excluded.progress_pct,
+    watched_at=COALESCE(video_progress.watched_at, excluded.watched_at), updated_at=excluded.updated_at`)
+    .run(u.id, lesson.id, next, next >= 90 ? sqlNow() : null, sqlNow());
+  let reward = 0;
+  if (next >= 90 && (!before || before.progress_pct < 90)) {
+    reward = 5;
+    D.addPoints(db, u.id, lesson.session_id || null, 'video.complete', reward, `خلصت فيديو: ${lesson.title}`,
+      { uniqKey: `video:${u.id}:${lesson.id}` });
+    D.walletMove(db, u.id, 20, 'video_reward', 'video_lessons', lesson.id, `مكافأة فيديو ${lesson.title}`);
+    D.notify(db, u.id, 'video', 'خلصت درس فيديو 🎬', `${lesson.title} — +5 نقاط و+20 كوين`, '#home');
+  }
+  json(ctx.res, 200, { ok: true, progress: next, watched: next >= 90, reward, points: D.pointsOf(db, u.id), coins: D.walletRow(db, u.id).coins_balance });
+});
+route('POST', '/api/v28/admin/videos', async (ctx) => {
+  const admin = requireAdmin(ctx);
+  const title = v28Text(ctx.body && ctx.body.title, 160);
+  if (title.length < 3) throw new D.AppError('اكتب عنوان درس الفيديو', 400);
+  const info = v28VideoInfo(ctx.body && ctx.body.video_url);
+  const sessionId = Number(ctx.body && ctx.body.session_id) || null;
+  const session = sessionId ? db.prepare('SELECT session_no FROM class_sessions WHERE id=?').get(sessionId) : null;
+  const id = Number(db.prepare(`INSERT INTO video_lessons(session_id, session_no, title, description, video_url, provider, duration_min, sort_order, created_by, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`).run(sessionId, session ? session.session_no : (Number(ctx.body && ctx.body.session_no) || null), title,
+    v28Text(ctx.body && ctx.body.description, 600) || null, info.video_url, info.provider,
+    Math.max(1, Math.min(240, Number(ctx.body && ctx.body.duration_min) || 10)),
+    Number(ctx.body && ctx.body.sort_order) || 999, admin.id, sqlNow()).lastInsertRowid);
+  D.audit(db, admin.id, 'video.create', 'video_lesson', id, null, { title, provider: info.provider });
+  json(ctx.res, 200, { ok: true, video: v28VideoRow(db.prepare('SELECT * FROM video_lessons WHERE id=?').get(id), admin.id) });
+});
+route('PUT', '/api/v28/admin/videos/:id', async (ctx) => {
+  const admin = requireAdmin(ctx);
+  const old = db.prepare('SELECT * FROM video_lessons WHERE id=?').get(ctx.params.id);
+  if (!old) throw new D.AppError('درس الفيديو مش موجود', 404);
+  const title = v28Text(ctx.body && ctx.body.title, 160) || old.title;
+  const info = v28VideoInfo(ctx.body && ctx.body.video_url !== undefined ? ctx.body.video_url : old.video_url);
+  const sessionId = ctx.body && ctx.body.session_id !== undefined ? (Number(ctx.body.session_id) || null) : old.session_id;
+  const session = sessionId ? db.prepare('SELECT session_no FROM class_sessions WHERE id=?').get(sessionId) : null;
+  db.prepare(`UPDATE video_lessons SET session_id=?, session_no=?, title=?, description=?, video_url=?, provider=?,
+    duration_min=?, sort_order=?, is_active=?, updated_at=? WHERE id=?`).run(sessionId,
+    session ? session.session_no : old.session_no, title,
+    ctx.body && ctx.body.description !== undefined ? (v28Text(ctx.body.description, 600) || null) : old.description,
+    info.video_url, info.provider,
+    Math.max(1, Math.min(240, Number(ctx.body && ctx.body.duration_min) || old.duration_min || 10)),
+    Number(ctx.body && ctx.body.sort_order) || old.sort_order,
+    ctx.body && ctx.body.is_active !== undefined ? (ctx.body.is_active ? 1 : 0) : old.is_active, sqlNow(), old.id);
+  D.audit(db, admin.id, 'video.update', 'video_lesson', old.id, { title: old.title, provider: old.provider }, { title, provider: info.provider });
+  json(ctx.res, 200, { ok: true, video: v28VideoRow(db.prepare('SELECT * FROM video_lessons WHERE id=?').get(old.id), admin.id) });
+});
+route('DELETE', '/api/v28/admin/videos/:id', async (ctx) => {
+  const admin = requireAdmin(ctx);
+  const old = db.prepare('SELECT * FROM video_lessons WHERE id=?').get(ctx.params.id);
+  if (!old) throw new D.AppError('درس الفيديو مش موجود', 404);
+  db.prepare('UPDATE video_lessons SET is_active=0, updated_at=? WHERE id=?').run(sqlNow(), old.id);
+  D.audit(db, admin.id, 'video.deactivate', 'video_lesson', old.id, { title: old.title }, { is_active: 0 });
+  json(ctx.res, 200, { ok: true });
+});
+route('POST', '/api/v28/exams/start', async (ctx) => {
+  const u = requireUser(ctx);
+  const modes = { quick: [10, 5, 'امتحان سريع'], standard: [15, 10, 'امتحان كودي'], challenge: [20, 15, 'امتحان التحدي'] };
+  const mode = modes[ctx.body && ctx.body.mode] || modes.standard;
+  const category = v28Text(ctx.body && ctx.body.category, 80) || null;
+  db.prepare("UPDATE exam_attempts SET status='expired' WHERE user_id=? AND status='active' AND expires_at<?").run(u.id, sqlNow());
+  const active = db.prepare("SELECT * FROM exam_attempts WHERE user_id=? AND status='active' ORDER BY id DESC LIMIT 1").get(u.id);
+  if (active) return json(ctx.res, 200, { ok: true, resumed: true, exam: v28ExamState(active, u.id) });
+  const ids = v28PickQuestions(mode[0], category);
+  const started = new Date(); const expires = new Date(started.getTime() + mode[1] * 60000);
+  const id = Number(db.prepare(`INSERT INTO exam_attempts(user_id, title, category, question_ids, total, duration_seconds, started_at, expires_at)
+    VALUES (?,?,?,?,?,?,?,?)`).run(u.id, category ? `${mode[2]} — ${category}` : mode[2], category,
+    JSON.stringify(ids), ids.length, mode[1] * 60, v24Sql(started), v24Sql(expires)).lastInsertRowid);
+  json(ctx.res, 200, { ok: true, exam: v28ExamState(db.prepare('SELECT * FROM exam_attempts WHERE id=?').get(id), u.id) });
+});
+route('POST', '/api/v28/exams/:id/submit', async (ctx) => {
+  const u = requireUser(ctx);
+  const attempt = db.prepare('SELECT * FROM exam_attempts WHERE id=? AND user_id=?').get(ctx.params.id, u.id);
+  if (!attempt) throw new D.AppError('الامتحان مش موجود', 404);
+  if (attempt.status !== 'active') throw new D.AppError('الامتحان ده اتسلم أو وقته خلص', 400, 'exam_closed');
+  if (new Date(attempt.expires_at.replace(' ', 'T') + 'Z').getTime() + 30000 < Date.now()) {
+    db.prepare("UPDATE exam_attempts SET status='expired' WHERE id=?").run(attempt.id);
+    throw new D.AppError('وقت الامتحان خلص، اعمل امتحان جديد', 400, 'exam_expired');
+  }
+  const ids = JSON.parse(attempt.question_ids);
+  const answers = Array.isArray(ctx.body && ctx.body.answers) ? ctx.body.answers.slice(0, ids.length) : [];
+  const scored = v28Score(ids, answers);
+  const percent = Math.round(scored.score / ids.length * 100);
+  const certificateCode = percent >= 70 ? `CODI-EXAM-${attempt.id}-${crypto.randomBytes(3).toString('hex').toUpperCase()}` : null;
+  const pointsAwarded = percent >= 50 ? Math.max(5, Math.round(percent / 10)) : 0;
+  const coinsAwarded = percent >= 70 ? percent : percent >= 50 ? 30 : 0;
+  withTx(() => {
+    db.prepare(`UPDATE exam_attempts SET answers=?, score=?, percent=?, submitted_at=?, status='submitted',
+      certificate_code=?, points_awarded=?, coins_awarded=? WHERE id=?`)
+      .run(JSON.stringify(answers), scored.score, percent, sqlNow(), certificateCode, pointsAwarded, coinsAwarded, attempt.id);
+    if (pointsAwarded) D.addPoints(db, u.id, null, 'exam.complete', pointsAwarded, `${attempt.title}: ${percent}%`,
+      { uniqKey: `exam:${attempt.id}` });
+    if (coinsAwarded) D.walletMove(db, u.id, coinsAwarded, 'exam_reward', 'exam_attempts', attempt.id, `مكافأة ${attempt.title}`);
+    D.notify(db, u.id, 'exam', 'نتيجة الامتحان جاهزة 📝', `${attempt.title}: ${scored.score}/${ids.length} (${percent}%)`, '#home');
+  });
+  const fresh = db.prepare('SELECT * FROM exam_attempts WHERE id=?').get(attempt.id);
+  json(ctx.res, 200, { ok: true, exam: v28ExamState(fresh, u.id), details: scored.details,
+    certificate: certificateCode ? { code: certificateCode, name: u.full_name, title: attempt.title, percent, issued_at: fresh.submitted_at } : null,
+    points: D.pointsOf(db, u.id), coins: D.walletRow(db, u.id).coins_balance });
+});
+route('GET', '/api/v28/certificates/:code', async (ctx) => {
+  const row = db.prepare(`SELECT e.certificate_code AS code, e.title, e.percent, e.score, e.total, e.submitted_at AS issued_at,
+      u.full_name AS name FROM exam_attempts e JOIN users u ON u.id=e.user_id WHERE e.certificate_code=?`).get(ctx.params.code);
+  if (!row) throw new D.AppError('الشهادة مش موجودة', 404);
+  json(ctx.res, 200, { certificate: row });
+});
+route('POST', '/api/v28/groups/create', async (ctx) => {
+  const u = requireUser(ctx);
+  const title = v28Text(ctx.body && ctx.body.title, 100) || 'تحدي برمجة جماعي';
+  const category = v28Text(ctx.body && ctx.body.category, 80) || null;
+  const ids = v28PickQuestions(10, category);
+  let code; do { code = crypto.randomBytes(3).toString('hex').toUpperCase(); }
+  while (db.prepare('SELECT 1 FROM group_challenges WHERE code=?').get(code));
+  const id = withTx(() => {
+    const gid = Number(db.prepare('INSERT INTO group_challenges(code, creator_id, title, question_ids) VALUES (?,?,?,?)')
+      .run(code, u.id, title, JSON.stringify(ids)).lastInsertRowid);
+    db.prepare('INSERT INTO group_challenge_participants(challenge_id, user_id) VALUES (?,?)').run(gid, u.id);
+    return gid;
+  });
+  json(ctx.res, 200, { ok: true, group: v28GroupState(db.prepare('SELECT * FROM group_challenges WHERE id=?').get(id), u.id) });
+});
+route('POST', '/api/v28/groups/join', async (ctx) => {
+  const u = requireUser(ctx);
+  const code = v28Text(ctx.body && ctx.body.code, 20).toUpperCase();
+  const row = db.prepare('SELECT * FROM group_challenges WHERE code=?').get(code);
+  if (!row) throw new D.AppError('كود التحدي الجماعي مش مظبوط', 404, 'bad_group_code');
+  if (row.status !== 'open') throw new D.AppError('التحدي ده خلص خلاص', 400, 'group_closed');
+  const count = db.prepare('SELECT COUNT(*) c FROM group_challenge_participants WHERE challenge_id=?').get(row.id).c;
+  const already = db.prepare('SELECT 1 FROM group_challenge_participants WHERE challenge_id=? AND user_id=?').get(row.id, u.id);
+  if (!already && count >= 30) throw new D.AppError('التحدي كمل 30 طالب', 400, 'group_full');
+  if (!already) {
+    db.prepare('INSERT INTO group_challenge_participants(challenge_id, user_id) VALUES (?,?)').run(row.id, u.id);
+    D.notify(db, row.creator_id, 'group', 'طالب دخل التحدي الجماعي 👥', `${u.full_name} دخل تحدي ${code}`, '#home');
+  }
+  json(ctx.res, 200, { ok: true, group: v28GroupState(row, u.id) });
+});
+route('GET', '/api/v28/groups/:code', async (ctx) => {
+  const u = requireUser(ctx);
+  const row = db.prepare('SELECT * FROM group_challenges WHERE code=?').get(String(ctx.params.code).toUpperCase());
+  if (!row) throw new D.AppError('التحدي الجماعي مش موجود', 404);
+  if (!db.prepare('SELECT 1 FROM group_challenge_participants WHERE challenge_id=? AND user_id=?').get(row.id, u.id))
+    throw new D.AppError('ادخل التحدي بالكود الأول', 403);
+  json(ctx.res, 200, { group: v28GroupState(row, u.id) });
+});
+route('POST', '/api/v28/groups/:code/answer', async (ctx) => {
+  const u = requireUser(ctx);
+  const row = db.prepare('SELECT * FROM group_challenges WHERE code=?').get(String(ctx.params.code).toUpperCase());
+  if (!row) throw new D.AppError('التحدي الجماعي مش موجود', 404);
+  if (row.status !== 'open') throw new D.AppError('التحدي ده خلص خلاص', 400, 'group_closed');
+  const part = db.prepare('SELECT * FROM group_challenge_participants WHERE challenge_id=? AND user_id=?').get(row.id, u.id);
+  if (!part) throw new D.AppError('ادخل التحدي بالكود الأول', 403);
+  if (part.submitted_at) throw new D.AppError('سلمت إجاباتك خلاص', 400, 'already_answered');
+  const ids = JSON.parse(row.question_ids);
+  const answers = Array.isArray(ctx.body && ctx.body.answers) ? ctx.body.answers.slice(0, ids.length) : [];
+  const scored = v28Score(ids, answers);
+  const timeMs = Math.max(1000, Math.min(1800000, Number(ctx.body && ctx.body.timeMs) || 1800000));
+  db.prepare('UPDATE group_challenge_participants SET score=?, time_ms=?, answers=?, submitted_at=? WHERE challenge_id=? AND user_id=?')
+    .run(scored.score, timeMs, JSON.stringify(answers), sqlNow(), row.id, u.id);
+  json(ctx.res, 200, { ok: true, score: scored.score, total: ids.length, details: scored.details,
+    group: v28GroupState(db.prepare('SELECT * FROM group_challenges WHERE id=?').get(row.id), u.id) });
+});
+route('POST', '/api/v28/groups/:code/finish', async (ctx) => {
+  const u = requireUser(ctx);
+  const row = db.prepare('SELECT * FROM group_challenges WHERE code=?').get(String(ctx.params.code).toUpperCase());
+  if (!row) throw new D.AppError('التحدي الجماعي مش موجود', 404);
+  if (row.creator_id !== u.id && !v28IsStaff(u)) throw new D.AppError('اللي عمل التحدي أو الأدمن بس يقدر ينهيه', 403);
+  if (row.status !== 'open') throw new D.AppError('التحدي ده خلص خلاص', 400, 'group_closed');
+  const ranked = db.prepare(`SELECT * FROM group_challenge_participants WHERE challenge_id=? AND submitted_at IS NOT NULL
+    ORDER BY score DESC, time_ms ASC, joined_at ASC`).all(row.id);
+  if (!ranked.length) throw new D.AppError('لسه محدش سلم إجابات', 400, 'group_no_answers');
+  const rewards = [{ coins: 200, points: 20 }, { coins: 100, points: 10 }, { coins: 50, points: 5 }];
+  withTx(() => {
+    db.prepare("UPDATE group_challenges SET status='finished', winner_id=?, finished_at=? WHERE id=?")
+      .run(ranked[0].user_id, sqlNow(), row.id);
+    ranked.slice(0, 3).forEach((p, i) => {
+      D.walletMove(db, p.user_id, rewards[i].coins, 'group_challenge_reward', 'group_challenges', row.id,
+        `مركز ${i + 1} في ${row.title}`);
+      D.addPoints(db, p.user_id, null, 'group.win', rewards[i].points, `مركز ${i + 1} في ${row.title}`,
+        { uniqKey: `group:${row.id}:${p.user_id}` });
+    });
+    const all = db.prepare('SELECT user_id FROM group_challenge_participants WHERE challenge_id=?').all(row.id);
+    all.forEach(p => D.notify(db, p.user_id, 'group', 'نتيجة التحدي الجماعي 👥',
+      p.user_id === ranked[0].user_id ? 'كسبت التحدي الجماعي 🎉' : 'النتيجة ظهرت، شوف ترتيبك', '#home'));
+  });
+  json(ctx.res, 200, { ok: true, group: v28GroupState(db.prepare('SELECT * FROM group_challenges WHERE id=?').get(row.id), u.id) });
+});
+route('GET', '/api/v28/report', async (ctx) => {
+  const u = requireUser(ctx);
+  const studentId = ctx.query.get('student') ? Number(ctx.query.get('student')) : u.id;
+  if (studentId !== u.id && !v28IsStaff(u)) throw new D.AppError('مش مسموح تشوف تقرير طالب تاني', 403);
+  if (!db.prepare('SELECT id FROM users WHERE id=?').get(studentId)) throw new D.AppError('الطالب مش موجود', 404);
+  json(ctx.res, 200, { report: v28Performance(studentId) });
+});
+function v28CsvCell(v) {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+route('GET', '/api/v28/admin/export', async (ctx) => {
+  const admin = requireAdmin(ctx);
+  const format = (ctx.query.get('format') || 'json').toLowerCase();
+  D.audit(db, admin.id, 'data.export', 'export', null, null, { format });
+  if (format === 'csv') {
+    const students = db.prepare("SELECT id, full_name, email, is_active FROM users WHERE role='student' ORDER BY id").all();
+    const lines = [['id','name','email','active','points','coins','attendance_percent','homework_done','videos_done','exam_avg','best_exam'].join(',')];
+    for (const s of students) {
+      const r = v28Performance(s.id);
+      lines.push([s.id, s.full_name, s.email, s.is_active, r.points, r.coins, r.attendance.percent ?? '',
+        r.homework.done, r.videos.done, r.exams.avgPercent, r.exams.bestPercent].map(v28CsvCell).join(','));
+    }
+    const body = '\uFEFF' + lines.join('\n');
+    ctx.res.writeHead(200, { ...securityHeaders(), 'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="codi-students-report.csv"', 'Cache-Control': 'no-store' });
+    return ctx.res.end(body);
+  }
+  const skipTables = new Set(['auth_sessions', 'session_secrets']);
+  const skipColumns = { users: new Set(['password_hash']), coin_codes: new Set(['code_hash']) };
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all()
+    .map(r => r.name).filter(name => !skipTables.has(name));
+  const data = {};
+  for (const table of tables) {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name)
+      .filter(c => !(skipColumns[table] && skipColumns[table].has(c)));
+    data[table] = db.prepare(`SELECT ${cols.map(c => `"${c}"`).join(',')} FROM "${table}"`).all();
+  }
+  const body = JSON.stringify({ app: 'codi', version: '28.0.0', exported_at: new Date().toISOString(), tables: data }, null, 2);
+  ctx.res.writeHead(200, { ...securityHeaders(), 'Content-Type': 'application/json; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="codi-export.json"', 'Cache-Control': 'no-store' });
+  ctx.res.end(body);
+});
+route('GET', '/api/v28/admin/backup', async (ctx) => {
+  const admin = v28RequireSuper(ctx);
+  const tmp = path.join(os.tmpdir(), `codi-backup-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.db`);
+  try {
+    db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
+    const data = fs.readFileSync(tmp);
+    D.audit(db, admin.id, 'data.backup', 'backup', null, null, { bytes: data.length });
+    ctx.res.writeHead(200, { ...securityHeaders(), 'Content-Type': 'application/vnd.sqlite3',
+      'Content-Disposition': 'attachment; filename="codi-backup.db"', 'Cache-Control': 'no-store',
+      'Content-Length': data.length });
+    ctx.res.end(data);
+  } finally {
+    try { fs.unlinkSync(tmp); } catch {}
+  }
+});
+route('GET', '/api/v28/admin/errors', async (ctx) => {
+  requireAdmin(ctx);
+  const rows = db.prepare(`SELECT e.*, u.full_name AS user_name FROM error_logs e
+    LEFT JOIN users u ON u.id=e.user_id ORDER BY e.id DESC LIMIT 100`).all()
+    .map(r => ({ ...r, stack: undefined }));
+  json(ctx.res, 200, { errors: rows });
+});
+
 
 /* ---------- الرئيسية ---------- */
 route('GET', '/api/home', async (ctx) => {
@@ -2722,13 +3231,13 @@ function serveStatic(req, res, urlPath) {
     if (err) {
       fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (e2, html) => {
         if (e2) { res.writeHead(404); return res.end('not found'); }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.writeHead(200, { ...securityHeaders(), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(html);
       });
       return;
     }
     const noStore = /(?:^|\/)(?:sw\.js|index\.html|manifest\.webmanifest)$/.test(rel);
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream', 'Cache-Control': noStore ? 'no-store' : 'no-cache', ...(rel.endsWith('/sw.js') ? { 'Service-Worker-Allowed': '/' } : {}) });
+    res.writeHead(200, { ...securityHeaders(), 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream', 'Cache-Control': noStore ? 'no-store' : 'no-cache', ...(rel.endsWith('/sw.js') ? { 'Service-Worker-Allowed': '/' } : {}) });
     res.end(data);
   });
 }
@@ -2737,8 +3246,11 @@ function serveStatic(req, res, urlPath) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
+  let requestUser = null;
   try {
+    if (!checkApiRate(req, url.pathname)) return json(res, 429, { error: 'طلبات كتير بسرعة، استنى شوية وجرّب تاني', code: 'rate_limited' });
     const user = currentUser(req);
+    requestUser = user;
     const ctx = { req, res, params: {}, body: {}, user, query: url.searchParams };
     for (const r of routes) {
       if (r.method !== req.method) continue;
@@ -2753,6 +3265,7 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     if (e instanceof D.AppError) return json(res, e.status, { error: e.message, code: e.code });
     console.error(e);
+    logServerError(e, req, requestUser);
     json(res, 500, { error: 'مش قادرين نجيب بياناتك دلوقتي. جرّب تاني.', code: 'server_error' });
   }
 });
@@ -2772,7 +3285,9 @@ if (require.main === module) {
     require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'seed.js'), '--force'], { stdio: 'inherit' });
     /* السيد بيحترم الكتالوج، وبنعيد تطبيقه برضه عشان الأسعار والعروض مضمونة بعد أي سيد */
     try { require('./lib/market-catalog').applyCatalog(db); } catch (e) { console.error('market-catalog:', e.message); }
+    try { D.migrate(db); D.ensureVideoLessons(db); } catch (e) { console.error('v28-after-seed:', e.message); }
   }
+  try { D.ensureVideoLessons(db); } catch (e) { console.error('video-lessons:', e.message); }
   try { bootstrapSuperAdmins(); } catch (e) { console.error('super-admin bootstrap:', e.message); }
   server.listen(PORT, HOST, () => {
     console.log('\n  🤖 كودي CODI شغّال');

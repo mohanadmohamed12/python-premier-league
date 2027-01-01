@@ -38,7 +38,10 @@ function cairoNowParts() {
 }
 
 /* ---------- مسح ---------- */
-const TABLES = ['code_attempts', 'watchlist', 'audit_log', 'notifications', 'match_rounds', 'match_participants', 'matches',
+const TABLES = ['error_logs', 'group_challenge_participants', 'group_challenges', 'exam_attempts', 'video_progress', 'video_lessons',
+  'gift_redemptions', 'quick_battles', 'period_reward_claims', 'clan_members', 'clans', 'v23_event_claims', 'v23_certificates',
+  'friend_challenges', 'playground_progress', 'user_items', 'daily_activity', 'user_badges',
+  'code_attempts', 'watchlist', 'audit_log', 'notifications', 'match_rounds', 'match_participants', 'matches',
   'reward_box_claims', 'reward_claims', 'venue_rewards', 'venue_wins', 'venues', 'packages', 'coin_codes', 'wallet_transactions', 'wallets',
   'market_sales', 'market_orders', 'price_history', 'card_instances', 'rank_tiers',
   'settings', 'point_events', 'questions', 'submissions', 'assignments', 'attendance', 'class_sessions', 'auth_sessions',
