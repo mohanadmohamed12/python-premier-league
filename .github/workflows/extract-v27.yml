@@ -1,0 +1,32 @@
+name: Extract CODI v27
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip into repo root
+        run: |
+          set -e
+          unzip -q codi-v27-moving-logo.zip -d /tmp/extract
+          SRC=/tmp/extract
+          if [ ! -f "$SRC/package.json" ]; then
+            COUNT=$(find /tmp/extract -mindepth 1 -maxdepth 1 -type d | wc -l)
+            FILES=$(find /tmp/extract -mindepth 1 -maxdepth 1 -type f | wc -l)
+            if [ "$COUNT" -eq 1 ] && [ "$FILES" -eq 0 ]; then SRC=$(find /tmp/extract -mindepth 1 -maxdepth 1 -type d); fi
+          fi
+          echo "Source: $SRC"
+          ls -la "$SRC"
+          test -f "$SRC/package.json"
+          rm -rf "$SRC/.git" "$SRC/.github"
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name codi-v27-moving-logo.zip -exec rm -rf {} +
+          cp -a "$SRC"/. .
+          rm -f codi-v27-moving-logo.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "CODI v27 - extract moving logo zip into root"
+          git push
