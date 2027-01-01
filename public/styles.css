@@ -185,7 +185,7 @@ p{margin:0}
 /* ---------- أزرار ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:50px;padding:12px 22px;
   border-radius:999px;font-family:var(--font-display);font-weight:800;font-size:16px;letter-spacing:-.1px;
-  border:1px solid rgba(26,20,40,.16);color:var(--ink);
+  border:1px solid rgba(26,20,40,.28);color:#17141F;
   background:linear-gradient(180deg,#FFFFFF 0%,#F6F3EB 52%,#EDE9DF 100%);
   box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(24,18,40,.12),0 8px 16px -10px rgba(24,18,40,.45);
   transition:transform var(--t-fast) var(--ease),box-shadow var(--t),filter var(--t)}
@@ -199,7 +199,19 @@ p{margin:0}
 .btn.study{color:#fff;border-color:#0A6456;
   background:linear-gradient(180deg,#19A791 0%,#0F7C6E 52%,#0A6456 100%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 2px 3px rgba(6,60,52,.3),0 14px 26px -14px rgba(9,90,78,.8)}
-.btn.ghost{background:linear-gradient(180deg,rgba(255,255,255,.86),rgba(243,240,232,.86));color:var(--ink);border-color:rgba(26,20,40,.18)}
+.btn.ghost{background:linear-gradient(180deg,#FFFFFF,#F3F0E8);color:#17141F;border-color:rgba(26,20,40,.28)}
+a.btn,a.btn:visited{color:#17141F}
+.btn:hover,.btn:focus-visible{background:linear-gradient(180deg,#FFF8E6,#F6E7C3);color:#17141F;border-color:rgba(138,97,22,.55)}
+.btn.primary:hover,.btn.primary:focus-visible{background:linear-gradient(180deg,#8A6BFF,#5B3FD6 52%,#4330B8);color:#fff}
+.btn.study:hover,.btn.study:focus-visible{background:linear-gradient(180deg,#1DB79E,#0F7C6E 52%,#0A6456);color:#fff}
+.btn.dark:hover,.btn.dark:focus-visible{background:linear-gradient(180deg,#453A5C,#241C33);color:#fff}
+.btn.gold:hover,.btn.gold:focus-visible{background:linear-gradient(180deg,#FFF0BE,#F0C463 52%,#D8A63A);color:#2A1B00}
+.btn.danger:hover,.btn.danger:focus-visible{background:linear-gradient(180deg,#FFF0F3,#F9D3DC);color:#8E1230}
+html[data-theme="dark"] .btn,html[data-theme="dark"] a.btn,html[data-theme="dark"] a.btn:visited{background:linear-gradient(180deg,#FFFFFF,#EFE9DC);color:#17141F;border-color:rgba(255,255,255,.45)}
+html[data-theme="dark"] .btn:hover,html[data-theme="dark"] .btn:focus-visible{background:linear-gradient(180deg,#FFF3D6,#F2D79A);color:#17141F}
+html[data-theme="dark"] .btn.primary,html[data-theme="dark"] a.btn.primary{color:#fff}
+html[data-theme="dark"] .btn.study,html[data-theme="dark"] a.btn.study{color:#fff}
+html[data-theme="dark"] .btn.gold,html[data-theme="dark"] a.btn.gold{color:#2A1B00}
 .btn.dark{color:#fff;border-color:#120F18;background:linear-gradient(180deg,#332C41,#1B1724);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 2px 3px rgba(0,0,0,.3),0 12px 22px -14px rgba(0,0,0,.7)}
 .btn.danger{color:#B42343;border-color:rgba(211,58,91,.45);background:linear-gradient(180deg,#FFF6F7,#FCE7EB)}
@@ -245,7 +257,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--violet);box-shadow:in
 
 /* ---------- رانك ---------- */
 .rank-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 9px;border-radius:999px;font-size:12.5px;font-weight:800;
-  background:linear-gradient(180deg,#fff,#F4F1E9);border:1px solid rgba(26,20,40,.16);color:var(--ink);
+  background:linear-gradient(180deg,#fff,#F4F1E9);border:1px solid rgba(26,20,40,.28);color:#17141F;
   box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(24,18,40,.10)}
 .rank-badge .dot{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 1px 2px rgba(0,0,0,.25)}
 .rank-ring{position:relative;width:84px;height:84px;flex:0 0 84px;display:grid;place-items:center}
@@ -1627,3 +1639,8 @@ html[data-theme="light"] .bg-grid{opacity:.16}
 
 /* safety: card art never intrinsic */
 .fcard .fc-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+
+/* v22: تباين الأزرار مضمون في الثيمين */
+html[data-theme="dark"] .btn.ghost{background:linear-gradient(180deg,#FFFFFF,#EFE9DC);color:#17141F;border-color:rgba(255,255,255,.45)}
+html[data-theme="dark"] .btn.ghost:hover,html[data-theme="dark"] .btn.ghost:focus-visible{background:linear-gradient(180deg,#FFF3D6,#F2D79A);color:#17141F}
+.btn:active{color:#17141F}.btn.primary:active,.btn.study:active,.btn.dark:active{color:#fff}.btn.gold:active{color:#2A1B00}

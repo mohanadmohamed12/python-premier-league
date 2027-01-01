@@ -1114,7 +1114,7 @@ pages.login = async function () {
     </div>
 
     <div class="col" style="margin-top:14px">
-      <div class="feature"><span class="fico">📚</span><div><b>عالم المحاضرات</b><span>حصص، واجبات، أسئلة، حضور ودرجات — هادي ومن غير أي حاجة من اللعبة.</span></div></div>
+      <div class="feature"><span class="fico">📚</span><div><b>عالم المحاضرات</b><span>أغلب الكورسات بايثون: حصص وواجبات وأسئلة وحضور ودرجات، وAI جزء صغير في الآخر بس.</span></div></div>
       <div class="feature"><span class="fico">🎮</span><div><b>عالم اللعبة</b><span>كروت، سوق، ماتشات بين زمايلك، وأماكن بكل مدينة — ده العالم اللي فيه ألوان وحركة.</span></div></div>
     </div>
 
@@ -1296,7 +1296,7 @@ async function studyPage() {
     <div class="study-head">
       <span class="sh-ico">📚</span>
       <div class="grow"><span class="lbl">${L('عالم المحاضرات','Classes world')}</span><h2>${L('محاضراتي','My classes')}</h2>
-        <p>${L('حصص وواجبات وحضور — من غير أي حاجة من اللعبة','Sessions, homework and attendance, all in one place')}</p></div>
+        <p>${L('أغلب الكورسات بايثون، وAI جزء صغير في الآخر','Mostly Python courses, with a small AI part at the end')}</p></div>
     </div>
 
     <div class="grid three">
@@ -1967,7 +1967,7 @@ async function sessionsPage() {
     <div class="study-head" style="background:linear-gradient(150deg,#fff,#F1EDFC)">
       <span class="sh-ico">📚</span>
       <div class="grow"><span class="lbl">المحاضرات</span><h2>الحصص</h2>
-        <p>كل حصة بتفتح اللي بعدها لما تخلّص الملخص والواجب والأسئلة</p></div>
+        <p>أغلب الحصص بايثون وAI في الآخر بس · كل حصة بتفتح اللي بعدها لما تخلّص الملخص والواجب والأسئلة</p></div>
     </div>
     ${d.sessions.length ? `<div class="list">${d.sessions.map(s => {
     const past = new Date(s.starts_at.replace(' ', 'T') + 'Z') < new Date();
