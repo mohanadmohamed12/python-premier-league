@@ -1,6 +1,6 @@
 {
   "name": "codi",
-  "version": "25.0.0",
+  "version": "26.0.0",
   "description": "كودي CODI - منصة تعليمية لمدرّس بايثون",
   "main": "server.js",
   "type": "commonjs",

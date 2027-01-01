@@ -188,7 +188,7 @@
         if (!firstPoll) fresh.filter(n=>n.type==='match'||/ماتش|خصم/.test(n.title||'')).forEach(n=>{
           play('notify'); banner('⚽ ' + n.title);
           if ('Notification' in window && Notification.permission==='granted')
-            new Notification('كودي CODI 🤖', {body:n.title + (n.body?' — '+n.body:''), icon:'/img/logos/logo-mark.svg'});
+            new Notification('كودي CODI 🤖', {body:n.title + (n.body?' — '+n.body:''), icon:'/img/logos/codi-mark-v26.png'});
         });
       }
       firstPoll = false;

@@ -16,7 +16,15 @@
   let deferredInstall = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js?v=26', { updateViaCache: 'none' })
+        .then(reg => reg.update()).catch(() => {});
+    });
   }
   window.addEventListener('offline', () => toast('📴 النت قطع — الموقع هيكمل من النسخة المحفوظة على قد ما يقدر'));
   window.addEventListener('online', () => toast('✅ النت رجع'));

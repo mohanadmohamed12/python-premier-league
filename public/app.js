@@ -1042,7 +1042,7 @@ function renderTopbar(active) {
   bar.hidden = hide;
   if (hide) { bar.innerHTML = ''; return; }
   const w = worldOf(active);
-  bar.innerHTML = `<a class="tb-mark" href="#/home"><span class="tb-logo logo3d"><img src="/img/logos/logo-mark.svg" alt=""></span><b>${L('كودي', 'CODI')}</b></a>
+  bar.innerHTML = `<a class="tb-mark" href="#/home"><span class="tb-logo logo3d"><img src="/img/logos/codi-mark-v26.png" alt=""></span><b>${L('كودي', 'CODI')}</b></a>
     <div class="tb-actions">
       <div class="worldswitch">
         <a href="#/study" class="${w === 'study' ? 'on study' : ''}">${ICONS.book}<span>المحاضرات</span></a>
@@ -1104,7 +1104,7 @@ pages.login = async function () {
   app.innerHTML = `<div class="page landing">
     <div class="blob" style="padding:24px 18px 20px;text-align:center;position:relative;overflow:hidden">
       <span class="hero-tag">بايثون × كودي</span>
-      <div class="logo3d" style="width:150px;margin:2px auto -4px"><img src="/img/logos/logo-mark.svg" alt="لوجو كودي CODI"></div>
+      <div class="logo3d" style="width:150px;margin:2px auto -4px"><img src="/img/logos/codi-mark-v26.png" alt="لوجو كودي CODI"></div>
       <h1 style="font-size:34px;line-height:1.2">كودي <span dir="ltr" style="color:#2FE6D2">CODI</span></h1>
       <p class="muted" style="margin-top:7px;font-size:14px;line-height:1.6">اتعلّم بايثون، اجمع نقاط،<br>وخد كروتك واتحدّى زمايلك</p>
       <div class="row" style="gap:9px;margin-top:16px">
@@ -1193,24 +1193,7 @@ async function registerPage() {
 
 /* ---------- ماسكوت كودي (روبوت ودود) ---------- */
 function mascotSVG(cls) {
-  return `<svg class="${cls || 'mascot'}" viewBox="0 0 240 240" aria-hidden="true">
-    <defs>
-      <linearGradient id="codiBot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2FE6D2"/><stop offset="1" stop-color="#0AA6B7"/></linearGradient>
-      <linearGradient id="codiFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A2E4D"/><stop offset="1" stop-color="#051A2E"/></linearGradient>
-    </defs>
-    <path d="M120 62c0-16 10-20 22-24 10-3 16-9 15-17" fill="none" stroke="#3ED97E" stroke-width="11" stroke-linecap="round"/>
-    <circle cx="158" cy="19" r="11" fill="#57E389"/><circle cx="161" cy="16" r="2.6" fill="#062033"/>
-    <path d="M168 23c4 1 7 1 10 0M178 23l4-3M178 23l4 3" stroke="#FF5C8A" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <rect x="26" y="106" width="26" height="54" rx="13" fill="#07889B"/><rect x="188" y="106" width="26" height="54" rx="13" fill="#07889B"/>
-    <circle cx="39" cy="133" r="6" fill="#7FF5E6"/><circle cx="201" cy="133" r="6" fill="#7FF5E6"/>
-    <rect x="48" y="64" width="144" height="122" rx="44" fill="url(#codiBot)"/>
-    <rect x="66" y="82" width="108" height="86" rx="32" fill="url(#codiFace)"/>
-    <path d="M96 106 82 120l14 14" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M144 106l14 14-14 14" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M106 142c4 7 10 10 14 10s10-3 14-10" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
-    <circle cx="80" cy="146" r="7" fill="#FF8FB1" opacity=".75"/><circle cx="160" cy="146" r="7" fill="#FF8FB1" opacity=".75"/>
-    <rect x="94" y="194" width="52" height="17" rx="8.5" fill="#FFD166"/><circle cx="120" cy="202.5" r="4.5" fill="#0B2A4A"/>
-  </svg>`;
+  return `<img class="${cls || 'mascot'}" src="/img/logos/codi-mark-v26.png" alt="" aria-hidden="true" style="border-radius:22%">`;
 }
 
 /* ---------- الرئيسية (عالم اللعبة) ---------- */

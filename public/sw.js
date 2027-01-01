@@ -1,21 +1,33 @@
-/* كودي CODI PWA: كاش للملفات الثابتة، والشبكة أولًا للصفحات والـ API */
-const CACHE = 'codi-v25';
-const CORE = ['/', '/index.html', '/manifest.webmanifest', '/styles.css?v=25', '/styles-bp.css?v=19',
-  '/venue-overlay.css?v=16', '/logo-3d.css?v=1', '/extras.css?v=25', '/v23.css?v=25', '/v24.css?v=25',
-  '/app.js?v=85', '/logo-3d.js?v=1', '/extras.js?v=25', '/v23.js?v=25', '/v24.js?v=25',
-  '/img/logos/logo-mark.svg', '/img/logos/icon-192.png', '/img/logos/icon-512.png', '/img/logos/favicon.png', '/img/logos/logo.svg'];
+/* كودي CODI PWA v26: كاش جديد بالكامل، ومسح أي كاش قديم فورًا */
+const CACHE = 'codi-v26';
+const CORE = ['/', '/index.html', '/manifest.webmanifest?v=26', '/styles.css?v=26', '/styles-bp.css?v=19',
+  '/venue-overlay.css?v=16', '/logo-3d.css?v=1', '/extras.css?v=26', '/v23.css?v=26', '/v24.css?v=26',
+  '/app.js?v=86', '/logo-3d.js?v=1', '/extras.js?v=26', '/v23.js?v=26', '/v24.js?v=26',
+  '/img/logos/codi-mark-v26.png', '/img/logos/codi-logo-v26.png', '/img/logos/codi-icon-192-v26.png',
+  '/img/logos/codi-icon-512-v26.png', '/img/logos/codi-favicon-v26.png'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
-  if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).catch(() => caches.match('/index.html')));
+  const networkFirst = e.request.mode === 'navigate' || url.pathname === '/sw.js' ||
+    url.pathname === '/manifest.webmanifest' || url.pathname.startsWith('/img/logos/');
+  if (networkFirst) {
+    e.respondWith(fetch(e.request, { cache: 'no-store' }).then(res => {
+      if (res.ok && url.origin === location.origin && e.request.mode !== 'navigate') {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, copy));
+      }
+      return res;
+    }).catch(() => caches.match(e.request).then(hit => hit || caches.match('/index.html'))));
     return;
   }
   e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {

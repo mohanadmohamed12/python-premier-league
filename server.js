@@ -2727,7 +2727,8 @@ function serveStatic(req, res, urlPath) {
       });
       return;
     }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    const noStore = /(?:^|\/)(?:sw\.js|index\.html|manifest\.webmanifest)$/.test(rel);
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream', 'Cache-Control': noStore ? 'no-store' : 'no-cache', ...(rel.endsWith('/sw.js') ? { 'Service-Worker-Allowed': '/' } : {}) });
     res.end(data);
   });
 }
