@@ -6,6 +6,15 @@
 .pack-grid .fut{animation:packFlip .8s cubic-bezier(.2,.9,.25,1.2) both}
 .pack-grid .fut:nth-child(2){animation-delay:.12s}.pack-grid .fut:nth-child(3){animation-delay:.24s}.pack-grid .fut:nth-child(4){animation-delay:.36s}.pack-grid .fut:nth-child(5){animation-delay:.48s}.pack-grid .fut:nth-child(6){animation-delay:.6s}
 @keyframes packFlip{from{opacity:0;transform:perspective(700px) rotateY(90deg) translateY(24px) scale(.85)}to{opacity:1;transform:perspective(700px) rotateY(0) translateY(0) scale(1)}}
-@media (prefers-reduced-motion:reduce){.logo3d,.pack-grid .fut{animation:none!important}.tilt3d{transition:none}}
+/* لوجو كودي في الهوم: الصورة نفسها، طفو هادي وميل 3D ولمعة خفيفة */
+.codi-hero-logo{--rx:0deg;--ry:0deg;--mx:50%;--my:38%;--sheen-opacity:.16;display:block;perspective:900px;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.codi-hero-logo__tilt{transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(var(--ry));will-change:transform}
+.codi-hero-logo__float{position:relative;overflow:hidden;border-radius:18%;transform-style:preserve-3d;filter:drop-shadow(0 18px 24px rgba(0,0,0,.45));animation:codiLogoFloat 5.2s ease-in-out infinite;will-change:transform}
+.codi-hero-logo__float img{width:100%;height:auto;display:block;user-select:none;-webkit-user-drag:none}
+.codi-hero-logo__sheen{position:absolute;inset:-18%;pointer-events:none;opacity:var(--sheen-opacity);background:radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.34),rgba(255,255,255,0) 42%),linear-gradient(115deg,transparent 34%,rgba(255,255,255,.22) 48%,transparent 62%);mix-blend-mode:screen;transform:translateX(-18%);animation:codiLogoSheen 6.4s ease-in-out infinite;transition:opacity .35s ease}
+.codi-hero-logo.is-active{--sheen-opacity:.34}
+@keyframes codiLogoFloat{0%,100%{transform:translateY(0) rotateZ(-.35deg)}50%{transform:translateY(-7px) rotateZ(.35deg)}}
+@keyframes codiLogoSheen{0%,100%{transform:translateX(-18%)}50%{transform:translateX(18%)}}
+@media (prefers-reduced-motion:reduce){.logo3d,.pack-grid .fut,.codi-hero-logo__float,.codi-hero-logo__sheen{animation:none!important}.tilt3d{transition:none}.codi-hero-logo__tilt{transform:none!important}.codi-hero-logo__sheen{display:none}}
 
 .vp-hero{position:relative}.venue-logo{position:absolute;inset-inline-end:14px;bottom:12px;width:92px;z-index:3}

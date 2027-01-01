@@ -1,9 +1,9 @@
-/* كودي CODI PWA v26: كاش جديد بالكامل، ومسح أي كاش قديم فورًا */
-const CACHE = 'codi-v26';
-const CORE = ['/', '/index.html', '/manifest.webmanifest?v=26', '/styles.css?v=26', '/styles-bp.css?v=19',
-  '/venue-overlay.css?v=16', '/logo-3d.css?v=1', '/extras.css?v=26', '/v23.css?v=26', '/v24.css?v=26',
-  '/app.js?v=86', '/logo-3d.js?v=1', '/extras.js?v=26', '/v23.js?v=26', '/v24.js?v=26',
-  '/img/logos/codi-mark-v26.png', '/img/logos/codi-logo-v26.png', '/img/logos/codi-icon-192-v26.png',
+/* كودي CODI PWA v27: كاش جديد بالكامل، ومسح أي كاش قديم فورًا */
+const CACHE = 'codi-v27';
+const CORE = ['/', '/index.html', '/manifest.webmanifest?v=27', '/styles.css?v=26', '/styles-bp.css?v=19',
+  '/venue-overlay.css?v=16', '/logo-3d.css?v=27', '/extras.css?v=26', '/v23.css?v=26', '/v24.css?v=26',
+  '/app.js?v=87', '/logo-3d.js?v=27', '/extras.js?v=26', '/v23.js?v=26', '/v24.js?v=26',
+  '/img/logos/codi-mark-v26.png', '/img/logos/codi-logo-v27.png', '/img/logos/codi-icon-192-v26.png',
   '/img/logos/codi-icon-512-v26.png', '/img/logos/codi-favicon-v26.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

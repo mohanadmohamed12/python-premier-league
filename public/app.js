@@ -1104,7 +1104,7 @@ pages.login = async function () {
   app.innerHTML = `<div class="page landing">
     <div class="blob" style="padding:24px 18px 20px;text-align:center;position:relative;overflow:hidden">
       <span class="hero-tag">بايثون × كودي</span>
-      <div class="logo3d" style="width:150px;margin:2px auto -4px"><img src="/img/logos/codi-mark-v26.png" alt="لوجو كودي CODI"></div>
+      <div class="codi-hero-logo" data-codi-logo-motion style="width:150px;margin:2px auto -4px"><div class="codi-hero-logo__tilt"><div class="codi-hero-logo__float"><img src="/img/logos/codi-logo-v27.png" alt="لوجو كودي CODI" draggable="false"><span class="codi-hero-logo__sheen" aria-hidden="true"></span></div></div></div>
       <h1 style="font-size:34px;line-height:1.2">كودي <span dir="ltr" style="color:#2FE6D2">CODI</span></h1>
       <p class="muted" style="margin-top:7px;font-size:14px;line-height:1.6">اتعلّم بايثون، اجمع نقاط،<br>وخد كروتك واتحدّى زمايلك</p>
       <div class="row" style="gap:9px;margin-top:16px">
